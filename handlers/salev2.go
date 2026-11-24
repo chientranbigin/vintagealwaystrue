@@ -1942,43 +1942,79 @@ func (h *SaleV2Handler) UploadLogs(c *gin.Context) {
 	})
 }
 
+// CloudinarySign returns signed params so the browser can upload images directly to Cloudinary.
+func (h *SaleV2Handler) CloudinarySign(c *gin.Context) {
+	if h.Storage == nil || h.Storage.CloudName == "" || h.Storage.APISecret == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"success": false, "message": "Cloudinary is not configured"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": h.Storage.SignDirectUpload()})
+}
+
 // UploadSmartGroup accepts a main image and optional detail images and dispatches a background job
 func (h *SaleV2Handler) UploadSmartGroup(c *gin.Context) {
 	sessionID := c.DefaultPostForm("session_id", fmt.Sprintf("SMART_%d", time.Now().UnixNano()))
 	pType := c.DefaultPostForm("type", "TROUSERS")
 
-	// 1. Store Main Image
-	mainFile, err := c.FormFile("main")
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Main image is required"})
-		return
-	}
-
-	mainStoredPath, err := h.Storage.Upload(mainFile)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": fmt.Sprintf("Failed to store main image: %v", err)})
-		return
-	}
-
-	// 2. Store Detail Images
+	var mainStoredPath, mainFileName string
 	var detailPaths []string
-	form, err := c.MultipartForm()
-	if err == nil && form != nil {
-		for key, files := range form.File {
-			if strings.HasPrefix(key, "details") {
-				for _, f := range files {
-					if path, err := h.Storage.Upload(f); err == nil && path != "" {
-						detailPaths = append(detailPaths, path)
+
+	if mainURL := strings.TrimSpace(c.PostForm("main_url")); mainURL != "" {
+		// Preferred flow: the browser already uploaded the images straight to Cloudinary
+		// (see CloudinarySign), so only URLs reach this server.
+		if !h.Storage.IsOwnCloudinaryURL(mainURL) {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid main image URL"})
+			return
+		}
+		mainStoredPath = mainURL
+		mainFileName = strings.TrimSpace(c.PostForm("main_name"))
+		if mainFileName == "" {
+			mainFileName = filepath.Base(mainURL)
+		}
+		for _, u := range c.PostFormArray("detail_urls") {
+			u = strings.TrimSpace(u)
+			if u == "" {
+				continue
+			}
+			if !h.Storage.IsOwnCloudinaryURL(u) {
+				c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid detail image URL"})
+				return
+			}
+			detailPaths = append(detailPaths, u)
+		}
+	} else {
+		// Legacy flow: image files posted to this server, which forwards them to Cloudinary.
+		mainFile, err := c.FormFile("main")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Main image is required"})
+			return
+		}
+		mainFileName = mainFile.Filename
+
+		mainStoredPath, err = h.Storage.Upload(mainFile)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": fmt.Sprintf("Failed to store main image: %v", err)})
+			return
+		}
+
+		form, err := c.MultipartForm()
+		if err == nil && form != nil {
+			for key, files := range form.File {
+				if strings.HasPrefix(key, "details") {
+					for _, f := range files {
+						if path, err := h.Storage.Upload(f); err == nil && path != "" {
+							detailPaths = append(detailPaths, path)
+						}
 					}
 				}
 			}
 		}
 	}
 
-	// 3. Dispatch Job into in-process Queue Channel
+	// Dispatch Job into in-process Queue Channel
 	job := SmartUploadJob{
 		SessionID:        sessionID,
-		OriginalFileName: mainFile.Filename,
+		OriginalFileName: mainFileName,
 		MainImagePath:    mainStoredPath,
 		DetailPaths:      detailPaths,
 		ProductType:      pType,

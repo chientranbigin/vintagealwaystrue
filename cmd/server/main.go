@@ -207,6 +207,7 @@ func main() {
 		api.GET("/sold-by-date/:date/products", v2.SoldByDateProducts)
 		api.GET("/upload-logs", v2.UploadLogs)
 		api.POST("/upload-smart-group", v2.UploadSmartGroup)
+		api.GET("/cloudinary/sign", v2.CloudinarySign)
 		api.GET("/images/cleanup", v2.CleanupImages)
 		api.POST("/images/cleanup", v2.CleanupImages)
 

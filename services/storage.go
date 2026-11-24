@@ -181,7 +181,8 @@ func (s *StorageService) CreateScaledThumbnailFromPath(imagePath string) (string
 	// If remote URL
 	if strings.HasPrefix(imagePath, "http://") || strings.HasPrefix(imagePath, "https://") {
 		client := &http.Client{Timeout: 30 * time.Second}
-		resp, gErr := client.Get(imagePath)
+		// A pre-shrunk JPEG from Cloudinary is enough for a 400px thumbnail and keeps decode RAM low.
+		resp, gErr := client.Get(CloudinaryTransformURL(imagePath, "w_1200,h_1200,c_limit,q_85,f_jpg"))
 		if gErr != nil {
 			return "", gErr
 		}
@@ -220,6 +221,48 @@ func (s *StorageService) CreateScaledThumbnailFromPath(imagePath string) (string
 	}
 
 	return s.CreateScaledThumbnail(data, imagePath)
+}
+
+// CloudinaryUploadFolder is the folder that browser-direct uploads are signed for.
+const CloudinaryUploadFolder = "sale"
+
+// SignDirectUpload returns the signed params a browser needs to upload a file straight to Cloudinary,
+// so image bytes never pass through (and are never billed as bandwidth on) this server.
+func (s *StorageService) SignDirectUpload() map[string]string {
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	paramsToSign := fmt.Sprintf("folder=%s&timestamp=%s%s", CloudinaryUploadFolder, ts, s.APISecret)
+	hasher := sha1.New()
+	hasher.Write([]byte(paramsToSign))
+	return map[string]string{
+		"cloud_name": s.CloudName,
+		"api_key":    s.APIKey,
+		"folder":     CloudinaryUploadFolder,
+		"timestamp":  ts,
+		"signature":  hex.EncodeToString(hasher.Sum(nil)),
+		"upload_url": fmt.Sprintf("https://api.cloudinary.com/v1_1/%s/image/upload", s.CloudName),
+	}
+}
+
+// IsOwnCloudinaryURL reports whether rawURL points at an image in this account's Cloudinary storage.
+func (s *StorageService) IsOwnCloudinaryURL(rawURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Scheme != "https" || u.Host != "res.cloudinary.com" {
+		return false
+	}
+	return strings.HasPrefix(u.Path, "/"+s.CloudName+"/image/upload/")
+}
+
+// CloudinaryTransformURL injects a delivery transformation (e.g. "w_1600,c_limit,f_jpg") into a
+// Cloudinary upload URL. Non-Cloudinary URLs, or URLs that already carry a transform, are returned as-is.
+func CloudinaryTransformURL(rawURL, transform string) string {
+	if !strings.Contains(rawURL, "res.cloudinary.com") {
+		return rawURL
+	}
+	parts := strings.SplitN(rawURL, "/image/upload/", 2)
+	if len(parts) != 2 || strings.HasPrefix(parts[1], "w_") || strings.HasPrefix(parts[1], "c_") {
+		return rawURL
+	}
+	return parts[0] + "/image/upload/" + transform + "/" + parts[1]
 }
 
 func (s *StorageService) uploadToCloudinary(fileData []byte, filename string) (string, error) {

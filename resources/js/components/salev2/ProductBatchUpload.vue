@@ -746,22 +746,25 @@ export default {
                 for (let i = 0; i < this.groups.length; i++) {
                      if (this.groups[i].status === 'SUCCESS') continue;
 
-                     let gData = new FormData();
-                     gData.append('main', this.groups[i].main.file);
-                     this.groups[i].details.forEach((d, j) => {
-                         gData.append(`details[${j}]`, d.file);
-                     });
-                     
-                     // Pass batch ID and selected type
-                     gData.append('session_id', batchId);
-                     gData.append('type', this.batchType);
-                     
                      this.groups[i].status = 'UPLOADING';
 
                      try {
-                         const res = await axios.post('/salev2/api/upload-smart-group', gData, {
-                             headers: { 'Content-Type': 'multipart/form-data' }
-                         });
+                         // Images go straight from the browser to Cloudinary; the server only receives URLs,
+                         // so image bytes never count against the Render bandwidth quota.
+                         const group = this.groups[i];
+                         const [mainUrl, ...detailUrls] = await Promise.all(
+                             [group.main, ...group.details].map(item => this.uploadToCloudinary(item))
+                         );
+
+                         let gData = new FormData();
+                         gData.append('main_url', mainUrl);
+                         gData.append('main_name', group.main.file.name);
+                         detailUrls.forEach(u => gData.append('detail_urls', u));
+                         // Pass batch ID and selected type
+                         gData.append('session_id', batchId);
+                         gData.append('type', this.batchType);
+
+                         const res = await axios.post('/salev2/api/upload-smart-group', gData);
                          // Save individual group tracking ID
                          this.$set(this.groups[i], 'sessionId', res.data.session_id);
                          this.$set(this.groups[i], 'status', 'PROCESSING');
@@ -781,6 +784,34 @@ export default {
                 this.uploading = false;
                 this.checkStatus();
             }
+        },
+        async getCloudinarySignature() {
+            // Signatures stay valid for 1 hour on Cloudinary; refresh well before that.
+            const cached = this._cloudinarySign;
+            if (cached && Date.now() - cached.fetchedAt < 30 * 60 * 1000) return cached.data;
+            const res = await axios.get('/salev2/api/cloudinary/sign');
+            if (!res.data || !res.data.success) throw new Error((res.data && res.data.message) || 'Cannot sign Cloudinary upload');
+            this._cloudinarySign = { data: res.data.data, fetchedAt: Date.now() };
+            return res.data.data;
+        },
+        async uploadToCloudinary(item) {
+            // Reuse the URL on retry so the same photo is not uploaded twice
+            if (item.cloudinaryUrl) return item.cloudinaryUrl;
+            const sign = await this.getCloudinarySignature();
+            const fd = new FormData();
+            fd.append('file', item.file);
+            fd.append('api_key', sign.api_key);
+            fd.append('timestamp', sign.timestamp);
+            fd.append('signature', sign.signature);
+            fd.append('folder', sign.folder);
+            // fetch (not axios) so the app's default auth/CSRF headers are not sent to Cloudinary
+            const resp = await fetch(sign.upload_url, { method: 'POST', body: fd });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.secure_url) {
+                throw new Error('Cloudinary: ' + ((data.error && data.error.message) || ('HTTP ' + resp.status)));
+            }
+            item.cloudinaryUrl = data.secure_url;
+            return data.secure_url;
         },
         retryErrors() {
             this.filterErrorOnly = false;

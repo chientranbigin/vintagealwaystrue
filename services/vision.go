@@ -39,8 +39,9 @@ func (v *VisionService) ExtractTextFromImage(imagePathOrURL string) (string, err
 	var err error
 
 	if strings.HasPrefix(imagePathOrURL, "http://") || strings.HasPrefix(imagePathOrURL, "https://") {
-		// Download image from URL
-		resp, err := v.Client.Get(imagePathOrURL)
+		// Download image from URL. For Cloudinary, fetch a downsized JPEG instead of the original:
+		// the bytes are re-sent to Google as base64, so a smaller copy saves outbound bandwidth.
+		resp, err := v.Client.Get(CloudinaryTransformURL(imagePathOrURL, "w_1600,h_1600,c_limit,q_80,f_jpg"))
 		if err != nil {
 			return "", fmt.Errorf("failed to fetch image from URL: %w", err)
 		}
