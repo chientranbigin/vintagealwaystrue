@@ -378,6 +378,61 @@ func ExtractPublicID(pathOrURL string) string {
 	return "sale/" + baseWithoutExt
 }
 
+// CloudinaryAsset is one uploaded image as reported by the Admin API.
+type CloudinaryAsset struct {
+	PublicID  string    `json:"public_id"`
+	Bytes     int64     `json:"bytes"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ListCloudinaryAssets lists every uploaded image whose public_id starts with prefix
+// (Admin API, 500 per call; each call counts against the hourly Admin API limit).
+func (s *StorageService) ListCloudinaryAssets(prefix string) ([]CloudinaryAsset, error) {
+	if s.CloudName == "" || s.APIKey == "" || s.APISecret == "" {
+		return nil, fmt.Errorf("cloudinary is not configured")
+	}
+	client := &http.Client{Timeout: 60 * time.Second}
+	var all []CloudinaryAsset
+	cursor := ""
+	for page := 0; page < 400; page++ {
+		q := url.Values{}
+		q.Set("max_results", "500")
+		if prefix != "" {
+			q.Set("prefix", prefix)
+		}
+		if cursor != "" {
+			q.Set("next_cursor", cursor)
+		}
+		req, err := http.NewRequest("GET", fmt.Sprintf("https://api.cloudinary.com/v1_1/%s/resources/image/upload?%s", s.CloudName, q.Encode()), nil)
+		if err != nil {
+			return nil, err
+		}
+		req.SetBasicAuth(s.APIKey, s.APISecret)
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("cloudinary list request failed: %w", err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("cloudinary list error (status %d): %s", resp.StatusCode, string(body))
+		}
+		var res struct {
+			Resources  []CloudinaryAsset `json:"resources"`
+			NextCursor string            `json:"next_cursor"`
+		}
+		if err := json.Unmarshal(body, &res); err != nil {
+			return nil, fmt.Errorf("cloudinary list decode: %w", err)
+		}
+		all = append(all, res.Resources...)
+		if res.NextCursor == "" {
+			return all, nil
+		}
+		cursor = res.NextCursor
+	}
+	return nil, fmt.Errorf("cloudinary list: too many pages")
+}
+
 // DeleteFromCloudinary deletes multiple assets from Cloudinary in batches of up to 100
 func (s *StorageService) DeleteFromCloudinary(publicIDs []string) (int, error) {
 	if s.CloudName == "" || s.APIKey == "" || s.APISecret == "" || len(publicIDs) == 0 {

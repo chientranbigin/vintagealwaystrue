@@ -1,11 +1,159 @@
 package handlers
 
 import (
+	"fmt"
 	"log"
+	"sync"
+	"time"
 
 	"sale-app/models"
 	"sale-app/services"
 )
+
+// Orphan sweep settings.
+const (
+	orphanSweepPrefix     = "sale/"            // only product images; Cloudinary samples / root assets are left alone
+	orphanMinAge          = 7 * 24 * time.Hour // just-uploaded images may not be linked to a product yet
+	orphanMaxDeletePerRun = 1000
+	orphanMinKeepIDs      = 1000 // abort if the DB returned suspiciously few references
+	orphanMaxRatio        = 0.30 // abort if more than 30% of all assets look orphaned
+)
+
+// Images referenced from code rather than the DB (Facebook post end card).
+var orphanSweepPinnedURLs = []string{
+	"https://res.cloudinary.com/leq5n17r/image/upload/v1794836672/sale/1794836670476969000_ummmmmmm.jpg",
+}
+
+// OrphanSweepResult reports one run of sweepOrphanCloudinaryAssets.
+type OrphanSweepResult struct {
+	DryRun         bool      `json:"dry_run"`
+	StartedAt      time.Time `json:"started_at"`
+	FinishedAt     time.Time `json:"finished_at,omitempty"`
+	Running        bool      `json:"running"`
+	TotalAssets    int       `json:"total_assets"`
+	KeptReferenced int       `json:"kept_referenced"`
+	KeptRecent     int       `json:"kept_recent"`
+	Orphans        int       `json:"orphans"`
+	OrphanMB       float64   `json:"orphan_mb"`
+	Deleted        int       `json:"deleted"`
+	Remaining      int       `json:"remaining_orphans"` // left for the next run (per-run cap)
+	Sample         []string  `json:"sample,omitempty"`
+	Error          string    `json:"error,omitempty"`
+}
+
+var (
+	orphanSweepMu   sync.Mutex
+	orphanSweepLast *OrphanSweepResult
+)
+
+// sweepOrphanCloudinaryAssets lists every image under orphanSweepPrefix on Cloudinary and deletes
+// the ones that no product / product image row references (the keep list), except images newer
+// than orphanMinAge. Sold products past retention lose their DB references in
+// cleanupSoldProductImages, so their files are picked up here as orphans too.
+func (h *SaleV2Handler) sweepOrphanCloudinaryAssets(dryRun bool) *OrphanSweepResult {
+	res := &OrphanSweepResult{DryRun: dryRun, StartedAt: time.Now()}
+	defer func() { res.FinishedAt = time.Now() }()
+	if h.Storage == nil {
+		res.Error = "cloudinary is not configured"
+		return res
+	}
+
+	// 1. Keep list: every public ID the DB still points at, plus pinned images.
+	var paths []string
+	if err := h.DB.Raw(`SELECT path_thumb FROM products WHERE path_thumb IS NOT NULL AND path_thumb != ''
+		UNION ALL SELECT image_thumb_scale FROM products WHERE image_thumb_scale IS NOT NULL AND image_thumb_scale != ''
+		UNION ALL SELECT file_path FROM product_images WHERE file_path IS NOT NULL AND file_path != ''`).Scan(&paths).Error; err != nil {
+		res.Error = "keep list query failed: " + err.Error()
+		return res
+	}
+	paths = append(paths, orphanSweepPinnedURLs...)
+	keep := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		if id := services.ExtractPublicID(p); id != "" {
+			keep[id] = true
+		}
+	}
+	if len(keep) < orphanMinKeepIDs {
+		res.Error = fmt.Sprintf("aborted: keep list has only %d ids", len(keep))
+		return res
+	}
+
+	// 2. Everything on Cloudinary under the prefix.
+	assets, err := h.Storage.ListCloudinaryAssets(orphanSweepPrefix)
+	if err != nil {
+		res.Error = err.Error()
+		return res
+	}
+	res.TotalAssets = len(assets)
+
+	var orphanIDs []string
+	var orphanBytes int64
+	for _, a := range assets {
+		switch {
+		case keep[a.PublicID]:
+			res.KeptReferenced++
+		case time.Since(a.CreatedAt) < orphanMinAge:
+			res.KeptRecent++
+		default:
+			orphanIDs = append(orphanIDs, a.PublicID)
+			orphanBytes += a.Bytes
+		}
+	}
+	res.Orphans = len(orphanIDs)
+	res.OrphanMB = float64(orphanBytes) / (1024 * 1024)
+	for i := 0; i < len(orphanIDs) && i < 10; i++ {
+		res.Sample = append(res.Sample, orphanIDs[i])
+	}
+	if res.TotalAssets > 0 && float64(res.Orphans)/float64(res.TotalAssets) > orphanMaxRatio {
+		res.Error = fmt.Sprintf("aborted: %d of %d assets look orphaned (> %.0f%%)", res.Orphans, res.TotalAssets, orphanMaxRatio*100)
+		return res
+	}
+	if dryRun || len(orphanIDs) == 0 {
+		res.Remaining = len(orphanIDs)
+		return res
+	}
+
+	// 3. Delete (capped per run).
+	batch := orphanIDs
+	if len(batch) > orphanMaxDeletePerRun {
+		batch = batch[:orphanMaxDeletePerRun]
+	}
+	deleted, err := h.Storage.DeleteFromCloudinary(batch)
+	res.Deleted = deleted
+	res.Remaining = len(orphanIDs) - len(batch)
+	if err != nil {
+		res.Error = err.Error()
+	}
+	log.Printf("[cloudinary-orphans] total=%d orphans=%d (%.1f MB) deleted=%d remaining=%d err=%v",
+		res.TotalAssets, res.Orphans, res.OrphanMB, deleted, res.Remaining, err)
+	return res
+}
+
+// startOrphanSweep runs the sweep in the background (cron callers time out quickly) unless one is
+// already running, and returns the latest known result.
+func (h *SaleV2Handler) startOrphanSweep(dryRun bool) *OrphanSweepResult {
+	orphanSweepMu.Lock()
+	if orphanSweepLast != nil && orphanSweepLast.Running {
+		last := *orphanSweepLast
+		orphanSweepMu.Unlock()
+		return &last
+	}
+	running := &OrphanSweepResult{DryRun: dryRun, StartedAt: time.Now(), Running: true}
+	prev := orphanSweepLast
+	orphanSweepLast = running
+	orphanSweepMu.Unlock()
+
+	go func() {
+		res := h.sweepOrphanCloudinaryAssets(dryRun)
+		orphanSweepMu.Lock()
+		orphanSweepLast = res
+		orphanSweepMu.Unlock()
+	}()
+	if prev != nil {
+		return prev
+	}
+	return running
+}
 
 // CloudinaryCleanupResult reports one run of cleanupSoldProductImages.
 type CloudinaryCleanupResult struct {

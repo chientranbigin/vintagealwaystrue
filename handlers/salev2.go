@@ -2381,9 +2381,19 @@ func (h *SaleV2Handler) CleanupImages(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "500"))
 	cloud := h.cleanupSoldProductImages(dryRun, limit)
 
+	// Orphan sweep: a dry run (?dry_run=1) is answered synchronously so it can be inspected;
+	// the real sweep runs in the background and the previous run's result is returned.
+	var orphans *OrphanSweepResult
+	if c.Query("dry_run") == "1" {
+		orphans = h.sweepOrphanCloudinaryAssets(true)
+	} else {
+		orphans = h.startOrphanSweep(dryRun)
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"success":         true,
 		"cloudinary":      cloud,
+		"orphans":         orphans,
 		"local_error":     localError,
 		"scanned_files":   len(entries),
 		"deleted_files":   deletedCount,
