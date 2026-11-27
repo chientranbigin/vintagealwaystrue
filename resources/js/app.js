@@ -10,6 +10,28 @@ if (typeof Vue !== 'undefined') {
     if (typeof VueApexCharts !== 'undefined') Vue.component('apexchart', VueApexCharts);
 }
 
+// Shared <img @error> handler: switch to the fallback image at most once, then hide the image.
+// A plain `e.target.src = fallback` retries forever when the fallback also 404s (~10 requests/s
+// per broken image), which flooded Cloudinary with millions of requests.
+if (typeof Vue !== 'undefined') {
+    Vue.mixin({
+        methods: {
+            imgFallback(e, fallback) {
+                const img = e && e.target;
+                if (!img) return;
+                const current = img.currentSrc || img.src;
+                if (!fallback || current === fallback || img.dataset.imgFallback === current) {
+                    img.style.visibility = 'hidden';
+                    img.onload = () => { img.style.visibility = ''; }; // element reused for another product
+                    return;
+                }
+                img.dataset.imgFallback = fallback;
+                img.src = fallback;
+            }
+        }
+    });
+}
+
 // Components
 import Dashboard from './components/salev2/Dashboard.vue';
 import ProductVault from './components/salev2/ProductVault.vue';

@@ -1117,6 +1117,9 @@ func (h *SaleV1Handler) UploadSessionProducts(c *gin.Context) {
 			if logs[i].Product.ImageThumbScale != nil && *logs[i].Product.ImageThumbScale != "" {
 				formatted := resolveImgURL(*logs[i].Product.ImageThumbScale)
 				logs[i].Product.ImageThumbScaleURL = &formatted
+			} else if logs[i].Product.PathThumb != nil && *logs[i].Product.PathThumb != "" {
+				small := services.GridThumbURL(*logs[i].Product.PathThumb)
+				logs[i].Product.ImageThumbScaleURL = &small
 			}
 			for j := range logs[i].Product.Images {
 				logs[i].Product.Images[j].FilePath = resolveImgURL(logs[i].Product.Images[j].FilePath)

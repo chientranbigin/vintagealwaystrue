@@ -107,6 +107,11 @@ func (h *SaleV2Handler) formatProduct(p *models.Product) {
 		p.ImageThumbScale = &formatted
 		p.ImageThumbScaleURL = &formatted
 	}
+	if (p.ImageThumbScaleURL == nil || *p.ImageThumbScaleURL == "") && p.PathThumb != nil && *p.PathThumb != "" {
+		// No scaled thumbnail yet: serve a small Cloudinary transform instead of the original.
+		small := services.GridThumbURL(*p.PathThumb)
+		p.ImageThumbScaleURL = &small
+	}
 	if p.ImageThumbScaleURL != nil && *p.ImageThumbScaleURL != "" {
 		p.DisplayThumbURL = p.ImageThumbScaleURL
 	} else if p.PathThumb != nil && *p.PathThumb != "" {
@@ -2332,14 +2337,12 @@ func (h *SaleV2Handler) CleanupImages(c *gin.Context) {
 
 	// 2. Scan local storage directory ./storage/sale
 	storageDir := "./storage/sale"
+	// Render's disk is ephemeral and images live on Cloudinary, so a missing local directory is
+	// normal: report it and still run the Cloudinary cleanup.
 	entries, err := os.ReadDir(storageDir)
+	localError := ""
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"success":        false,
-			"error":          fmt.Sprintf("Directory %s not found or unreadable: %v", storageDir, err),
-			"used_images_db": len(usedFiles),
-		})
-		return
+		localError = fmt.Sprintf("Directory %s not found or unreadable: %v", storageDir, err)
 	}
 
 	deletedCount := 0
@@ -2374,8 +2377,14 @@ func (h *SaleV2Handler) CleanupImages(c *gin.Context) {
 		}
 	}
 
+	dryRun := c.Query("dry_run") == "1" || os.Getenv("CLOUDINARY_CLEANUP_ENABLED") != "true"
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "500"))
+	cloud := h.cleanupSoldProductImages(dryRun, limit)
+
 	c.JSON(http.StatusOK, gin.H{
 		"success":         true,
+		"cloudinary":      cloud,
+		"local_error":     localError,
 		"scanned_files":   len(entries),
 		"deleted_files":   deletedCount,
 		"skipped_recent":  skippedRecent,
@@ -2805,6 +2814,9 @@ func (h *SaleV2Handler) FacebookCategoryProducts(c *gin.Context) {
 		}
 		if !strings.HasPrefix(thumb, "http://") && !strings.HasPrefix(thumb, "https://") {
 			thumb = mediaBase + strings.TrimPrefix(thumb, "storage/")
+		}
+		if p.ImageThumbScale == nil || *p.ImageThumbScale == "" {
+			thumb = services.GridThumbURL(thumb) // preview only; never the 2-3 MB original
 		}
 		name := ""
 		if p.Name != nil {

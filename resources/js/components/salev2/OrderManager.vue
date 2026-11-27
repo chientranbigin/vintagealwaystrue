@@ -152,11 +152,11 @@
                                  title="Xem chi tiết sản phẩm">
                         <img :src="p.image_thumb_scale_url || p.path_thumb"
                              class="w-full h-auto object-contain bg-slate-100 rounded shadow-sm border border-slate-100 group-hover/img:scale-105 group-hover/img:opacity-90 transition-all duration-200 cursor-pointer"
-                             @error="e => e.target.src = p.path_thumb" />
+                             @error="imgFallback($event, p.path_thumb)" />
                     </router-link>
                     <img v-else :src="p.image_thumb_scale_url || p.path_thumb"
                          class="w-full h-auto object-contain bg-slate-100 rounded shadow-sm border border-slate-100"
-                         @error="e => e.target.src = p.path_thumb" />
+                         @error="imgFallback($event, p.path_thumb)" />
                 </div>
             </div>
 
@@ -307,7 +307,7 @@
                         <img :src="p.image_thumb_scale_url || p.path_thumb" 
                              :class="getCaptureImageClass(currentCapture?.products?.length)"
                              crossorigin="anonymous"
-                             @error="e => e.target.src = p.path_thumb">
+                             @error="imgFallback($event, p.path_thumb)">
                     </div>
                     <div class="font-bold text-slate-800 leading-normal pt-1 pb-1 px-1 break-words" 
                          :class="(currentCapture?.products?.length || 0) <= 2 ? 'text-sm' : 'text-xs'">

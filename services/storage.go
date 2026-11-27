@@ -252,6 +252,16 @@ func (s *StorageService) IsOwnCloudinaryURL(rawURL string) bool {
 	return strings.HasPrefix(u.Path, "/"+s.CloudName+"/image/upload/")
 }
 
+// GridThumbTransform is the Cloudinary delivery transform used for list/grid thumbnails when a
+// product has no pre-generated scaled thumbnail, so grids never download the 2-3 MB original.
+const GridThumbTransform = "w_400,c_limit,q_auto,f_jpg"
+
+// GridThumbURL returns a small Cloudinary thumbnail URL for an original image URL
+// (non-Cloudinary URLs are returned unchanged).
+func GridThumbURL(originalURL string) string {
+	return CloudinaryTransformURL(originalURL, GridThumbTransform)
+}
+
 // CloudinaryTransformURL injects a delivery transformation (e.g. "w_1600,c_limit,f_jpg") into a
 // Cloudinary upload URL. Non-Cloudinary URLs, or URLs that already carry a transform, are returned as-is.
 func CloudinaryTransformURL(rawURL, transform string) string {
