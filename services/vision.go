@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,27 +34,47 @@ func NewVisionService() *VisionService {
 	}
 }
 
+// download fetches an image URL, reporting non-200 responses with Cloudinary's x-cld-error reason.
+func (v *VisionService) download(u string) ([]byte, error) {
+	resp, err := v.Client.Get(u)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch image from URL: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		reason := resp.Header.Get("X-Cld-Error")
+		return nil, fmt.Errorf("failed to download image, status code: %d %s", resp.StatusCode, reason)
+	}
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read image body: %w", err)
+	}
+	return data, nil
+}
+
 // ExtractTextFromImage extracts all detected text from an image path or URL
 func (v *VisionService) ExtractTextFromImage(imagePathOrURL string) (string, error) {
 	var imgBytes []byte
 	var err error
 
 	if strings.HasPrefix(imagePathOrURL, "http://") || strings.HasPrefix(imagePathOrURL, "https://") {
-		// Download image from URL. For Cloudinary, fetch a downsized JPEG instead of the original:
+		// Download image from URL. For Cloudinary, prefer a downsized JPEG over the original:
 		// the bytes are re-sent to Google as base64, so a smaller copy saves outbound bandwidth.
-		resp, err := v.Client.Get(CloudinaryTransformURL(imagePathOrURL, "w_1600,h_1600,c_limit,q_80,f_jpg"))
-		if err != nil {
-			return "", fmt.Errorf("failed to fetch image from URL: %w", err)
+		// Cloudinary can refuse to build new transformations (e.g. when the plan's quota is
+		// exceeded), so fall back to the original file instead of failing OCR outright.
+		transformed := CloudinaryTransformURL(imagePathOrURL, "w_1600,h_1600,c_limit,q_80,f_jpg")
+		imgBytes, err = v.download(transformed)
+		if err != nil && transformed != imagePathOrURL {
+			log.Printf("[vision] transformed fetch failed (%v), retrying original %s", err, imagePathOrURL)
+			var origErr error
+			imgBytes, origErr = v.download(imagePathOrURL)
+			if origErr != nil {
+				return "", fmt.Errorf("transformed: %v; original: %w", err, origErr)
+			}
+			err = nil
 		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			return "", fmt.Errorf("failed to download image, status code: %d", resp.StatusCode)
-		}
-
-		imgBytes, err = io.ReadAll(resp.Body)
 		if err != nil {
-			return "", fmt.Errorf("failed to read image body: %w", err)
+			return "", err
 		}
 	} else {
 		// Read from local storage

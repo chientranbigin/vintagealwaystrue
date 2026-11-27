@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -2129,8 +2130,12 @@ func (h *SaleV2Handler) processSmartUploadJob(job SmartUploadJob) {
 
 	// 2. STEP 1: RECOGNITION & FIND PRODUCT
 	var detectedText string
+	var ocrErr error
 	if h.Vision != nil {
-		detectedText, _ = h.Vision.ExtractTextFromImage(job.MainImagePath)
+		detectedText, ocrErr = h.Vision.ExtractTextFromImage(job.MainImagePath)
+		if ocrErr != nil {
+			log.Printf("[smart-upload] OCR failed for %s (%s): %v", job.OriginalFileName, job.MainImagePath, ocrErr)
+		}
 	}
 	if strings.TrimSpace(detectedText) == "" {
 		detectedText = job.OriginalFileName
@@ -2148,6 +2153,12 @@ func (h *SaleV2Handler) processSmartUploadJob(job SmartUploadJob) {
 	matches := reCode.FindStringSubmatch(detectedText)
 	if len(matches) < 2 {
 		errMsg := fmt.Sprintf("Không detect được mã sản phẩm (%s...) từ ảnh hoặc tên file.", prefix)
+		if ocrErr != nil {
+			errMsg = fmt.Sprintf("OCR lỗi, không đọc được chữ trong ảnh: %v", ocrErr)
+			if r := []rune(errMsg); len(r) > 240 {
+				errMsg = string(r[:240])
+			}
+		}
 		h.DB.Model(&models.ProductUploadLog{}).
 			Where("session_id = ? AND file_path = ?", job.SessionID, job.MainImagePath).
 			Updates(map[string]interface{}{
