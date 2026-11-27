@@ -860,6 +860,14 @@ export default {
       if (this.activeThreadId === sess.thread_id) {
         if (!this.isMobile || this.mobileView === 'chat') this.markSeen(sess);
         this.syncActiveState(sess, newCount > prevCount);
+        // OCR runs only for the open chat: when the customer sends a new image while this chat is
+        // open, refresh so the server reads it. Refresh never adds messages, so this cannot loop.
+        if (prev && newCount > prevCount) {
+          const added = sess.messages.slice(prevCount);
+          if (added.some((m) => m.type === 'image' && m.sender !== 'shop' && !m.ocr_text)) {
+            this.refreshSession(sess.thread_id);
+          }
+        }
       }
     },
     flash(threadId) {

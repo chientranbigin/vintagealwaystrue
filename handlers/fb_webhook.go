@@ -423,6 +423,7 @@ func (h *CopilotHandler) Reanalyze(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Hội thoại không hợp lệ"})
 		return
 	}
+	h.Copilot.OCRPendingImages(req.ThreadID) // read this customer's images only when the chat is used
 	sess, err := h.Copilot.RebuildAndAnalyzeSession(c.Request.Context(), req.ThreadID, "suggest")
 	if err != nil || sess == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Không tìm thấy hội thoại"})
@@ -490,6 +491,7 @@ func (h *CopilotHandler) Refresh(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Hội thoại không hợp lệ"})
 		return
 	}
+	h.Copilot.OCRPendingImages(req.ThreadID) // read this customer's images only when the chat is opened
 	sess, err := h.Copilot.RebuildSession(c.Request.Context(), req.ThreadID, false)
 	if err != nil || sess == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Không tìm thấy hội thoại"})

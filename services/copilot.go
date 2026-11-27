@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -107,6 +108,9 @@ type CopilotService struct {
 	sessions    map[string]*CopilotSession
 	sessionList []string // ordered newest first
 	subscribers map[chan *CopilotSession]struct{}
+
+	ocrMu    sync.Mutex
+	ocrTried map[uint]bool // message record IDs already sent to OCR (see OCRPendingImages)
 }
 
 func NewCopilotService(db *gorm.DB, vision *VisionService, mediaBase string) *CopilotService {
@@ -875,8 +879,57 @@ func (s *CopilotService) FetchFBUserProfile(psid, pageToken string) (string, str
 	return strings.TrimSpace(out.Name), strings.TrimSpace(out.ProfilePic)
 }
 
-// UpsertFBMessage persists an incoming webhook/Graph API message to DB (deduplicating by fb_message_id)
-// and runs Vision OCR if it's an image.
+// OCRPendingImages runs Vision OCR on the customer's not-yet-read images in the recent part of one
+// conversation and stores the text. It is called only when the shop opens the chat (refresh / AI
+// suggestion), so Google Vision is billed for conversations that are actually looked at.
+// Each image is attempted at most once per process, so images without text are not re-billed.
+func (s *CopilotService) OCRPendingImages(psid string) int {
+	if s.DB == nil || s.Vision == nil || strings.TrimSpace(psid) == "" {
+		return 0
+	}
+	var conv models.CopilotConversation
+	if err := s.DB.Where(&models.CopilotConversation{PSID: psid}).First(&conv).Error; err != nil {
+		return 0
+	}
+	var recent []models.CopilotMessageRecord
+	if err := s.DB.Where("conversation_id = ?", conv.ID).
+		Order("msg_timestamp DESC, id DESC").Limit(copilotAIContextMessages).Find(&recent).Error; err != nil {
+		return 0
+	}
+
+	var todo []models.CopilotMessageRecord
+	s.ocrMu.Lock()
+	if s.ocrTried == nil {
+		s.ocrTried = make(map[uint]bool)
+	}
+	for _, r := range recent {
+		if r.Type != "image" || r.ImageURL == "" || r.Sender == "shop" || r.OCRText != "" || s.ocrTried[r.ID] {
+			continue
+		}
+		s.ocrTried[r.ID] = true
+		todo = append(todo, r)
+	}
+	s.ocrMu.Unlock()
+
+	updated := 0
+	for _, r := range todo {
+		txt, err := s.Vision.ExtractTextFromImage(r.ImageURL)
+		if err != nil {
+			log.Printf("[copilot] OCR failed for message %d: %v", r.ID, err)
+			s.ocrMu.Lock()
+			delete(s.ocrTried, r.ID) // transient failure: allow a retry on the next open
+			s.ocrMu.Unlock()
+			continue
+		}
+		if txt = strings.TrimSpace(txt); txt != "" {
+			s.DB.Model(&models.CopilotMessageRecord{}).Where("id = ?", r.ID).Update("ocr_text", txt)
+			updated++
+		}
+	}
+	return updated
+}
+
+// UpsertFBMessage persists an incoming webhook/Graph API message to DB (deduplicating by fb_message_id).
 func (s *CopilotService) UpsertFBMessage(
 	psid, customerName, avatarURL, fbMsgID, sender, msgType, text, imageURL string,
 	msgTime time.Time,
@@ -950,13 +1003,8 @@ func (s *CopilotService) UpsertFBMessage(
 		}
 	}
 
-	var ocrText string
-	if msgType == "image" && imageURL != "" && s.Vision != nil && sender != "shop" {
-		if txt, err := s.Vision.ExtractTextFromImage(imageURL); err == nil {
-			ocrText = strings.TrimSpace(txt)
-		}
-	}
-
+	// No OCR here (Google Vision cost): images are read lazily by OCRPendingImages when the
+	// shop opens this conversation.
 	rec := models.CopilotMessageRecord{
 		ConversationID: conv.ID,
 		FBMessageID:    fbMsgID,
@@ -964,7 +1012,6 @@ func (s *CopilotService) UpsertFBMessage(
 		Type:           msgType,
 		Text:           text,
 		ImageURL:       imageURL,
-		OCRText:        ocrText,
 		MsgTimestamp:   msgTime,
 	}
 	if err := s.DB.Create(&rec).Error; err != nil {
