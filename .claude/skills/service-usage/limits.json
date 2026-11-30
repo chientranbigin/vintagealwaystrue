@@ -1,0 +1,49 @@
+{
+  "verified_at": "2026-11-30",
+  "warn_ratio": 0.8,
+  "cloudinary": {
+    "free_credits": 25,
+    "window": "rolling 30 days",
+    "credit_equals": "1 GB bandwidth = 1 GB storage = 1000 transformations",
+    "sources": [
+      "https://cloudinary.com/documentation/developer_onboarding_faq_free_plan",
+      "https://cloudinary.com/documentation/billing_and_plans",
+      "https://cloudinary.com/pricing"
+    ]
+  },
+  "render": {
+    "free_instance_hours": 750,
+    "free_bandwidth_gb": 100,
+    "free_build_minutes": 500,
+    "window": "calendar month, per workspace",
+    "notes": "Free web service is suspended when instance hours run out; bandwidth/build minutes over the included amount are billed (spend limit can cap it).",
+    "sources": ["https://render.com/docs/free", "https://render.com/pricing"]
+  },
+  "tidb": {
+    "free_row_storage_gb": 5,
+    "free_columnar_storage_gb": 5,
+    "free_request_units_million": 50,
+    "window": "calendar month, per cluster (first 5 Starter clusters in org)",
+    "notes": "Pricing page also shows 25 GiB / 250M RU per organization; docs say per cluster. At the limit, reads/writes are throttled unless a spend limit is set.",
+    "sources": [
+      "https://docs.pingcap.com/tidbcloud/serverless-limitations/",
+      "https://www.pingcap.com/tidb-cloud-starter-pricing-details/"
+    ]
+  },
+  "google_vision": {
+    "free_units": 1000,
+    "usd_per_1000_after_free": 1.5,
+    "window": "calendar month",
+    "sources": ["https://cloud.google.com/vision/pricing"]
+  },
+  "openai": {
+    "monthly_budget_usd": 5,
+    "notes": "No free tier; this is a soft budget chosen for the shop.",
+    "sources": ["https://openai.com/api/pricing/"]
+  },
+  "cronjob_org": {
+    "free_api_requests_per_day": 100,
+    "max_runs_per_hour_per_job": 60,
+    "sources": ["https://docs.cron-job.org/rest-api.html", "https://cron-job.org/faq/"]
+  }
+}
