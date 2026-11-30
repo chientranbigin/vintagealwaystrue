@@ -9,12 +9,14 @@ Trả lời người dùng bằng **tiếng Việt**.
 
 ## 1. Kiểm tra giới hạn free còn đúng không
 
-Giới hạn free nằm trong [limits.json](limits.json) (có `verified_at` và link nguồn cho từng dịch vụ).
+Giới hạn free nằm trong [services/usagecheck/limits.json](../../../services/usagecheck/limits.json) (được nhúng vào cả tool CLI và trang portal) (có `verified_at` và link nguồn cho từng dịch vụ).
 
-- Nếu `verified_at` cách hôm nay **hơn 30 ngày**, hoặc người dùng nghi số liệu sai: dùng WebSearch tra lại giới hạn free của từng dịch vụ (ưu tiên trang chính thức trong `sources`), cập nhật `limits.json`, đổi `verified_at` thành hôm nay.
+- Nếu `verified_at` cách hôm nay **hơn 30 ngày**, hoặc người dùng nghi số liệu sai: dùng WebSearch tra lại giới hạn free của từng dịch vụ (ưu tiên trang chính thức trong `sources`), cập nhật `limits.json`, đổi `verified_at` thành hôm nay. Sau khi sửa phải deploy (theo `AGENTS.md`) để trang portal dùng số mới.
 - Nếu các nguồn mâu thuẫn, chọn con số **chặt hơn** và ghi lại lý do trong `notes`.
 
 ## 2. Chạy tool
+
+Cách nhanh nhất cho người dùng: trang portal **Dashboard → "Mức sử dụng dịch vụ"** (`/salev2/service-usage`, API `GET /salev2/api/service-usage?refresh=1`, cache 10 phút). Với agent, chạy CLI:
 
 ```bash
 go run ./cmd/usage_check          # bảng

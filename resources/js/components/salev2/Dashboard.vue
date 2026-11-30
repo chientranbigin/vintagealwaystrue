@@ -5,7 +5,10 @@
         <h1 class="text-3xl font-bold text-gray-900 tracking-tight">Sales Dashboard</h1>
         <p class="text-slate-500 mt-1">Real-time performance and inventory metrics</p>
       </div>
-      <el-button type="primary" icon="el-icon-refresh" @click="fetchStats" :loading="loading">Refresh Data</el-button>
+      <div class="flex gap-2">
+        <el-button icon="el-icon-data-analysis" @click="$router.push('/salev2/service-usage')">Mức sử dụng dịch vụ</el-button>
+        <el-button type="primary" icon="el-icon-refresh" @click="fetchStats" :loading="loading">Refresh Data</el-button>
+      </div>
     </div>
 
     <!-- Legacy Style Stat Cards -->

@@ -44,6 +44,7 @@ import FacebookPostCreator from './components/salev2/FacebookPostCreator.vue';
 const ProductEdit = require('./components/salev2/ProductEdit.vue').default;
 const OrderEdit = require('./components/salev2/OrderEdit.vue').default;
 const ExpenseManager = require('./components/salev2/ExpenseManager.vue').default;
+const ServiceUsage = require('./components/salev2/ServiceUsage.vue').default;
 const ProductBatchUpload = require('./components/salev2/ProductBatchUpload.vue').default;
 const UploadSessions = require('./components/salev2/UploadSessions.vue').default;
 const CopilotView = require('./components/salev2/CopilotView.vue').default;
@@ -62,6 +63,7 @@ const routes = [
     { path: '/salev2/product/create', name: 'product-create', component: ProductCreate },
     { path: '/salev2/product/:id/edit', name: 'product-edit', component: ProductEdit },
     { path: '/salev2/expenses', component: ExpenseManager, name: 'expense-manager' },
+    { path: '/salev2/service-usage', component: ServiceUsage, name: 'service-usage' },
     { path: '*', redirect: '/salev2' }
 ];
 

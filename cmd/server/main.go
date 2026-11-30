@@ -198,6 +198,7 @@ func main() {
 		api.GET("/customer-history/:phone", v2.CustomerHistory)
 
 		api.GET("/dashboard-stats", v2.DashboardStats)
+		api.GET("/service-usage", v2.ServiceUsage)
 		api.GET("/orders-stats", v2.OrderStats)
 		api.GET("/orders/stats", v2.OrderStats)
 		api.GET("/upload-sessions", v2.UploadSessions)
