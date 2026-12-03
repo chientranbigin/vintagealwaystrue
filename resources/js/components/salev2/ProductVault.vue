@@ -589,7 +589,7 @@ export default {
 
         const loading = this.$loading({ lock: true, text: 'Preparing main image...', background: 'rgba(255,255,255,0.7)' });
         try {
-            const response = await fetch(this.originalImg(product.path_thumb));
+            const response = await fetch(this.shareImg(product.path_thumb));
             if (!response.ok) throw new Error('Failed to load image');
             
             const blob = await response.blob();
@@ -618,7 +618,7 @@ export default {
             const files = [];
             for (let i = 0; i < product.images.length; i++) {
                  const img = product.images[i];
-                 const imgUrl = this.originalImg(img.file_path); // original, not the f_auto display copy
+                 const imgUrl = this.shareImg(img.file_path); // light JPEG for sharing (see shareImg)
                  if (imgUrl) {
                     const response = await fetch(imgUrl);
                     if (response.ok) {

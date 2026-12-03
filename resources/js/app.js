@@ -32,6 +32,17 @@ if (typeof Vue !== 'undefined') {
             // display. Copy / share / download must hand over the untouched original instead.
             originalImg(url) {
                 return typeof url === 'string' ? url.replace('/image/upload/f_auto,q_auto/', '/image/upload/') : url;
+            },
+            // Share Main / Share Detail only: a lighter JPEG (max 1600px wide, q_auto:low) instead of
+            // the full original, so sharing is fast. URLs that already carry a transform are kept.
+            shareImg(url) {
+                const orig = this.originalImg(url);
+                if (typeof orig !== 'string') return orig;
+                const parts = orig.split('/image/upload/');
+                if (parts.length !== 2 || !orig.includes('res.cloudinary.com')) return orig;
+                const first = parts[1].split('/')[0];
+                if (/^[a-z]{1,3}_/.test(first)) return orig;
+                return parts[0] + '/image/upload/c_limit,w_1600,q_auto:low,f_jpg/' + parts[1];
             }
         }
     });

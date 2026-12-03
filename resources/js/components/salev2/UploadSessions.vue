@@ -522,7 +522,7 @@ export default {
       if (!product.path_thumb) { this.$message.warning('No main image.'); return; }
       const loading = this.$loading({ lock: true, text: 'Preparing...', background: 'rgba(255,255,255,0.7)' });
       try {
-        const res = await fetch(this.originalImg(product.path_thumb));
+        const res = await fetch(this.shareImg(product.path_thumb));
         const file = new File([await res.blob()], `Main-${product.name}.jpg`, { type: 'image/jpeg' });
         await navigator.share({ files: [file] });
       } catch (err) { if (err.name !== 'AbortError') alert('Share failed: ' + err.message); }
@@ -535,7 +535,7 @@ export default {
       try {
         const files = [];
         for (let i = 0; i < product.images.length; i++) {
-          const r = await fetch(this.originalImg(product.images[i].file_path));
+          const r = await fetch(this.shareImg(product.images[i].file_path));
           if (r.ok) files.push(new File([await r.blob()], `Detail-${product.id}-${i + 1}.jpg`, { type: 'image/jpeg' }));
         }
         if (!files.length) { this.$message.warning('Could not load images'); return; }
