@@ -1566,8 +1566,9 @@ func (s *CopilotService) productMentionIndex(msgs []CopilotMessage) map[string]i
 	return last
 }
 
-// ProductImagesForSend returns the original photo URLs of a product: kind "main" = the main
-// photo; kind "detail" = main + all detail photos (only for AVAILABLE products).
+// ProductImagesForSend returns the photo URLs to send to a customer: kind "main" = the main
+// photo; kind "detail" = main + all detail photos (only for AVAILABLE products). Each URL is a
+// light JPEG (ShareTransform), the same quality as Share Main / Share Detail on the web.
 func (s *CopilotService) ProductImagesForSend(productID uint, kind string) ([]string, string, error) {
 	if s.DB == nil {
 		return nil, "", fmt.Errorf("database not initialized")
@@ -1580,6 +1581,9 @@ func (s *CopilotService) ProductImagesForSend(productID uint, kind string) ([]st
 	all := s.originalImages(p)
 	if len(all) == 0 {
 		return nil, code, fmt.Errorf("sản phẩm %s chưa có ảnh", code)
+	}
+	for i, u := range all {
+		all[i] = CloudinaryTransformURL(u, ShareTransform)
 	}
 	if kind == "main" {
 		return all[:1], code, nil

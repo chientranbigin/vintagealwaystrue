@@ -277,6 +277,11 @@ func CloudinaryTransformURL(rawURL, transform string) string {
 	return parts[0] + "/image/upload/" + transform + "/" + rest
 }
 
+// ShareTransform is the light JPEG (max 1600px wide, q_auto:low) used when a product photo is
+// shared or sent to a customer (Share Main / Share Detail, Copilot send). Matches shareImg() in
+// resources/js/app.js.
+const ShareTransform = "c_limit,w_1600,q_auto:low,f_jpg"
+
 // DeliveryTransform lets Cloudinary pick the format (WebP/AVIF for browsers that accept it) and
 // compression for images shown in the web UI. The stored original is never modified.
 const DeliveryTransform = "f_auto,q_auto"

@@ -36,3 +36,14 @@ func TestDeliveryURL(t *testing.T) {
 		t.Errorf("GridThumbURL(DeliveryURL) = %q, want %q", got, want)
 	}
 }
+
+func TestShareTransformURL(t *testing.T) {
+	base := "https://res.cloudinary.com/x/image/upload/"
+	got := CloudinaryTransformURL(base+"v1/sale/a.jpg", ShareTransform)
+	if want := base + ShareTransform + "/v1/sale/a.jpg"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if again := CloudinaryTransformURL(got, ShareTransform); again != got {
+		t.Errorf("transform applied twice: %q", again)
+	}
+}
