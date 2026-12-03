@@ -27,6 +27,11 @@ if (typeof Vue !== 'undefined') {
                 }
                 img.dataset.imgFallback = fallback;
                 img.src = fallback;
+            },
+            // Image links from the API carry Cloudinary's f_auto,q_auto (WebP, compressed) for
+            // display. Copy / share / download must hand over the untouched original instead.
+            originalImg(url) {
+                return typeof url === 'string' ? url.replace('/image/upload/f_auto,q_auto/', '/image/upload/') : url;
             }
         }
     });

@@ -517,7 +517,7 @@ export default {
             const files = [];
             for (const item of this.selectedProducts) {
                 // Ensure the image URL is fetched correctly
-                const response = await fetch(item.img);
+                const response = await fetch(this.originalImg(item.img));
                 if (!response.ok) throw new Error('Failed to load image: ' + item.img);
 
                 const blob = await response.blob();
@@ -543,7 +543,7 @@ export default {
         }
     },
     async downloadAll() {
-      const images = this.products.filter(p => p.path_thumb).map(p => ({ url: p.path_thumb, name: p.name }));
+      const images = this.products.filter(p => p.path_thumb).map(p => ({ url: this.originalImg(p.path_thumb), name: p.name }));
       if (!images.length) { this.$message.warning('No images to download'); return; }
       this.downloading = true;
       let i = 0;
@@ -589,7 +589,7 @@ export default {
 
         const loading = this.$loading({ lock: true, text: 'Preparing main image...', background: 'rgba(255,255,255,0.7)' });
         try {
-            const response = await fetch(product.path_thumb);
+            const response = await fetch(this.originalImg(product.path_thumb));
             if (!response.ok) throw new Error('Failed to load image');
             
             const blob = await response.blob();
@@ -618,7 +618,7 @@ export default {
             const files = [];
             for (let i = 0; i < product.images.length; i++) {
                  const img = product.images[i];
-                 const imgUrl = img.file_path; // Already formatted by controller
+                 const imgUrl = this.originalImg(img.file_path); // original, not the f_auto display copy
                  if (imgUrl) {
                     const response = await fetch(imgUrl);
                     if (response.ok) {

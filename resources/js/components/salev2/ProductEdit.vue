@@ -226,7 +226,7 @@ export default {
                      for (let i = 0; i < this.form.details.length; i++) {
                          const img = this.form.details[i];
                          // FIX: Use file_path instead of path
-                         const imgUrl = img.file_path || img.path; 
+                         const imgUrl = this.originalImg(img.file_path || img.path);
                          
                          if (imgUrl) {
                             try {
