@@ -144,7 +144,7 @@ func init() {
 			path = strings.Replace(path, "tadimedia.vn", "vintagealwaystrue.id.vn", 1)
 		}
 		if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-			return pongo2.AsValue(path), nil
+			return pongo2.AsValue(services.DeliveryURL(path)), nil
 		}
 		clean := strings.TrimLeft(path, "/")
 		baseURL := os.Getenv("MEDIA_BASE_URL")
@@ -154,7 +154,7 @@ func init() {
 		if strings.HasPrefix(clean, "storage/") {
 			clean = strings.TrimPrefix(clean, "storage/")
 		}
-		return pongo2.AsValue(baseURL + clean), nil
+		return pongo2.AsValue(services.DeliveryURL(baseURL + clean)), nil
 	})
 }
 
@@ -167,7 +167,7 @@ func resolveImgURL(path string) string {
 		path = strings.Replace(path, "tadimedia.vn", "vintagealwaystrue.id.vn", 1)
 	}
 	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-		return path
+		return services.DeliveryURL(path)
 	}
 	clean := strings.TrimLeft(path, "/")
 	baseURL := os.Getenv("MEDIA_BASE_URL")
@@ -180,7 +180,7 @@ func resolveImgURL(path string) string {
 	if strings.HasPrefix(clean, "storage/") {
 		clean = strings.TrimPrefix(clean, "storage/")
 	}
-	return baseURL + clean
+	return services.DeliveryURL(baseURL + clean)
 }
 
 func formatNumberWithCommas(n int64) string {

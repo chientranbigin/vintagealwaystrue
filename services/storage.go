@@ -26,11 +26,11 @@ import (
 )
 
 type StorageService struct {
-	CloudName  string
-	APIKey     string
-	APISecret  string
-	UploadDir  string
-	BaseURL    string
+	CloudName string
+	APIKey    string
+	APISecret string
+	UploadDir string
+	BaseURL   string
 }
 
 func NewStorageService() *StorageService {
@@ -254,7 +254,7 @@ func (s *StorageService) IsOwnCloudinaryURL(rawURL string) bool {
 
 // GridThumbTransform is the Cloudinary delivery transform used for list/grid thumbnails when a
 // product has no pre-generated scaled thumbnail, so grids never download the 2-3 MB original.
-const GridThumbTransform = "w_400,c_limit,q_auto,f_jpg"
+const GridThumbTransform = "w_400,c_limit,q_auto,f_auto"
 
 // GridThumbURL returns a small Cloudinary thumbnail URL for an original image URL
 // (non-Cloudinary URLs are returned unchanged).
@@ -272,7 +272,51 @@ func CloudinaryTransformURL(rawURL, transform string) string {
 	if len(parts) != 2 || strings.HasPrefix(parts[1], "w_") || strings.HasPrefix(parts[1], "c_") {
 		return rawURL
 	}
-	return parts[0] + "/image/upload/" + transform + "/" + parts[1]
+	// Replace (not chain) the generic delivery transform added by DeliveryURL.
+	rest := strings.TrimPrefix(parts[1], DeliveryTransform+"/")
+	return parts[0] + "/image/upload/" + transform + "/" + rest
+}
+
+// DeliveryTransform lets Cloudinary pick the format (WebP/AVIF for browsers that accept it) and
+// compression for images shown in the web UI. The stored original is never modified.
+const DeliveryTransform = "f_auto,q_auto"
+
+// DeliveryURL adds DeliveryTransform to a Cloudinary upload URL that has no transform yet.
+// Use it only for URLs rendered in the browser; Facebook posts and Messenger photos keep the
+// original URL. Non-Cloudinary URLs and URLs that already carry a transform are returned as-is.
+func DeliveryURL(rawURL string) string {
+	if !strings.Contains(rawURL, "res.cloudinary.com") {
+		return rawURL
+	}
+	parts := strings.SplitN(rawURL, "/image/upload/", 2)
+	if len(parts) != 2 || parts[1] == "" {
+		return rawURL
+	}
+	first := parts[1]
+	if i := strings.Index(first, "/"); i >= 0 {
+		first = first[:i]
+	}
+	if isCloudinaryTransformSegment(first) {
+		return rawURL
+	}
+	return parts[0] + "/image/upload/" + DeliveryTransform + "/" + parts[1]
+}
+
+// isCloudinaryTransformSegment reports whether a path segment looks like "w_400,c_limit" or
+// "fl_strip_profile" rather than a version ("v123") or a folder ("sale").
+func isCloudinaryTransformSegment(seg string) bool {
+	for _, p := range strings.Split(seg, ",") {
+		i := strings.Index(p, "_")
+		if i < 1 || i > 3 {
+			return false
+		}
+		for _, r := range p[:i] {
+			if r < 'a' || r > 'z' {
+				return false
+			}
+		}
+	}
+	return seg != ""
 }
 
 func (s *StorageService) uploadToCloudinary(fileData []byte, filename string) (string, error) {

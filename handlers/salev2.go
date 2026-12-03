@@ -85,7 +85,7 @@ func (h *SaleV2Handler) FormatImagePath(path string) string {
 		path = strings.Replace(path, "tadimedia.vn", "vintagealwaystrue.id.vn", 1)
 	}
 	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-		return path
+		return services.DeliveryURL(path)
 	}
 	clean := strings.TrimLeft(path, "/")
 	if strings.HasPrefix(clean, "storage/") {
@@ -94,7 +94,7 @@ func (h *SaleV2Handler) FormatImagePath(path string) string {
 	if clean == "" {
 		return ""
 	}
-	return h.Cfg.MediaBaseURL + clean
+	return services.DeliveryURL(h.Cfg.MediaBaseURL + clean)
 }
 
 func (h *SaleV2Handler) formatProduct(p *models.Product) {

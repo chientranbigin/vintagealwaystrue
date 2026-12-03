@@ -358,7 +358,7 @@ func (s *CopilotService) toProductMatch(p models.Product) CopilotProductMatch {
 	if thumb == "" {
 		thumb = p.BestQualityThumb()
 	}
-	thumb = s.formatMediaPath(thumb)
+	thumb = DeliveryURL(s.formatMediaPath(thumb))
 	if p.ImageThumbScale == nil || *p.ImageThumbScale == "" {
 		thumb = GridThumbURL(thumb) // list thumbnail only; never the 2-3 MB original
 	}
@@ -1407,18 +1407,18 @@ func (s *CopilotService) FormatOrderMedia(order *models.Order) {
 	for i := range order.Products {
 		p := &order.Products[i]
 		if p.PathThumb != nil && *p.PathThumb != "" {
-			v := s.formatMediaPath(*p.PathThumb)
+			v := DeliveryURL(s.formatMediaPath(*p.PathThumb))
 			p.PathThumb = &v
 		}
 		if p.ImageThumbScale != nil && *p.ImageThumbScale != "" {
-			v := s.formatMediaPath(*p.ImageThumbScale)
+			v := DeliveryURL(s.formatMediaPath(*p.ImageThumbScale))
 			p.ImageThumbScale = &v
 			p.ImageThumbScaleURL = &v
 		} else if p.PathThumb != nil && *p.PathThumb != "" {
 			small := GridThumbURL(*p.PathThumb)
 			p.ImageThumbScaleURL = &small
 		}
-		if d := s.formatMediaPath(p.DisplayThumb()); d != "" {
+		if d := DeliveryURL(s.formatMediaPath(p.DisplayThumb())); d != "" {
 			p.DisplayThumbURL = &d
 		}
 	}

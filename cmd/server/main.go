@@ -98,7 +98,7 @@ func main() {
 		if !strings.HasSuffix(mediaBase, "/") {
 			mediaBase += "/"
 		}
-		c.Redirect(http.StatusMovedPermanently, mediaBase+strings.TrimPrefix(subPath, "/"))
+		c.Redirect(http.StatusMovedPermanently, services.DeliveryURL(mediaBase+strings.TrimPrefix(subPath, "/")))
 	})
 
 	// ==========================================
