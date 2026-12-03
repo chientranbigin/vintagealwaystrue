@@ -76,6 +76,22 @@ func TestSaleV2_UploadSmartGroup_Endpoint(t *testing.T) {
 	})
 }
 
+func TestExtractProductCodeNumber(t *testing.T) {
+	cases := []struct{ text, want string }{
+		{"CONCEPTS 1ONE GUARANTEED QUALITY TS5010 E88 - ĐA35", "5010"},
+		{"TS5010 E88 - ĐA35 - Đ33 Đen Vải mát CONCEPTS 1ONE", "5010"},
+		{"CONCEPTS 1ONE GUARANTEED QUALITY", ""},
+		{"ts 123 180k", "123"},
+		{"IMG_TS77.jpg", "77"},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := extractProductCodeNumber(c.text, "TS"); got != c.want {
+			t.Errorf("extractProductCodeNumber(%q) = %q, want %q", c.text, got, c.want)
+		}
+	}
+}
+
 func TestSaleV2_ProcessSmartUploadJob_OCR_And_Attachment(t *testing.T) {
 	db, cfg := getTestDB(t)
 	tx := db.Begin()

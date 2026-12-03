@@ -2118,6 +2118,18 @@ func (h *SaleV2Handler) deleteOldProductImages(product *models.Product, newMainP
 	h.DB.Where("product_id = ?", product.ID).Delete(&models.ProductImage{})
 }
 
+// extractProductCodeNumber returns the digits of the first "<prefix><digits>" code in text.
+// The prefix must not be glued to a preceding letter, so brand text such as
+// "CONCEPTS 1ONE" is not read as code "TS1".
+func extractProductCodeNumber(text, prefix string) string {
+	re := regexp.MustCompile(fmt.Sprintf(`(?i)(?:^|[^\p{L}])%s\s*(\d+)`, regexp.QuoteMeta(prefix)))
+	m := re.FindStringSubmatch(text)
+	if len(m) < 2 {
+		return ""
+	}
+	return m[1]
+}
+
 // processSmartUploadJob processes OCR recognition and product image attachment in background
 func (h *SaleV2Handler) processSmartUploadJob(job SmartUploadJob) {
 	// Reclaim memory immediately after heavy OCR and image manipulation
@@ -2154,9 +2166,8 @@ func (h *SaleV2Handler) processSmartUploadJob(job SmartUploadJob) {
 		prefix = p
 	}
 
-	reCode := regexp.MustCompile(fmt.Sprintf(`(?i)%s\s*(\d+)`, regexp.QuoteMeta(prefix)))
-	matches := reCode.FindStringSubmatch(detectedText)
-	if len(matches) < 2 {
+	code := extractProductCodeNumber(detectedText, prefix)
+	if code == "" {
 		errMsg := fmt.Sprintf("Không detect được mã sản phẩm (%s...) từ ảnh hoặc tên file.", prefix)
 		if ocrErr != nil {
 			errMsg = fmt.Sprintf("OCR lỗi, không đọc được chữ trong ảnh: %v", ocrErr)
@@ -2173,7 +2184,7 @@ func (h *SaleV2Handler) processSmartUploadJob(job SmartUploadJob) {
 			})
 		return
 	}
-	candidateName := strings.ToUpper(prefix + matches[1])
+	candidateName := strings.ToUpper(prefix + code)
 
 	// B. Extract Price
 	var price int64
