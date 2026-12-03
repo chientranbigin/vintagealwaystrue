@@ -212,53 +212,8 @@ export default {
             }
         },
         async shareImages() {
-             if (!navigator.share) {
-                 alert('Browser does not support native sharing (or not HTTPS). Try Mobile Safari/Chrome.');
-                 return;
-             }
-             
-             const loading = this.$loading({ lock: true, text: 'Preparing images...', background: 'rgba(0,0,0,0.7)' });
-             try {
-                 const files = [];
-                 
-                 // Detail Images
-                 if (this.form.details && this.form.details.length) {
-                     for (let i = 0; i < this.form.details.length; i++) {
-                         const img = this.form.details[i];
-                         // FIX: Use file_path instead of path
-                         const imgUrl = this.originalImg(img.file_path || img.path);
-                         
-                         if (imgUrl) {
-                            try {
-                                 const response = await fetch(imgUrl);
-                                 if (!response.ok) throw new Error('Fetch failed');
-                                 const blob = await response.blob();
-                                 files.push(new File([blob], `Detail-${this.form.id}-${i+1}.jpg`, { type: 'image/jpeg' }));
-                            } catch (err) {
-                                console.warn('Failed to load detail image: ' + imgUrl);
-                            }
-                         }
-                     }
-                 }
-                 
-                 if (!files.length) {
-                    alert('No valid images to share');
-                    return;
-                 }
-                 
-                 if (navigator.canShare && navigator.canShare({ files: files })) {
-                     await navigator.share({
-                         files: files
-                     });
-                 } else {
-                     alert('Browser cannot share these files (limit or format issue).');
-                 }
-             } catch (e) {
-                 console.error(e);
-                 if (e.name !== 'AbortError') alert('Share failed: ' + e.message);
-             } finally {
-                 loading.close();
-             }
+            const items = (this.form.details || []).map((img, i) => ({ url: this.originalImg(img.file_path || img.path), name: `Detail-${this.form.id}-${i + 1}.jpg` }));
+            await this.shareImageFiles(items, 'No valid images to share');
         },
         handleFileChange(e) {
             const file = e.target.files[0];

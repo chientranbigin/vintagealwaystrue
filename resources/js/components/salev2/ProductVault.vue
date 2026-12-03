@@ -505,42 +505,7 @@ export default {
             this.$message.warning('Please select some products first');
             return;
         }
-
-        if (!navigator.share) {
-            alert('Browser does not support native sharing (or not HTTPS). Try Mobile Safari/Chrome.');
-            return;
-        }
-
-        const loading = this.$loading({ lock: true, text: 'Preparing images...', background: 'rgba(0,0,0,0.7)' });
-        
-        try {
-            const files = [];
-            for (const item of this.selectedProducts) {
-                // Ensure the image URL is fetched correctly
-                const response = await fetch(this.originalImg(item.img));
-                if (!response.ok) throw new Error('Failed to load image: ' + item.img);
-
-                const blob = await response.blob();
-                files.push(new File([blob], `${item.id}.jpg`, { type: 'image/jpeg' }));
-            }
-
-            if (navigator.canShare && navigator.canShare({ files: files })) {
-                await navigator.share({
-                    files: files,
-                    title: 'Vintage Products',
-                    text: 'Here are the selected products',
-                });
-            } else {
-                alert('Browser does not support sharing these files (check limit or format).');
-            }
-        } catch (err) {
-            console.error('Share failed', err);
-            if (err.name !== 'AbortError') {
-                alert('Share failed: ' + err.message);
-            }
-        } finally {
-            loading.close();
-        }
+        await this.shareImageFiles(this.selectedProducts.map(item => ({ url: this.originalImg(item.img), name: `${item.id}.jpg` })));
     },
     async downloadAll() {
       const images = this.products.filter(p => p.path_thumb).map(p => ({ url: this.originalImg(p.path_thumb), name: p.name }));
@@ -577,68 +542,11 @@ export default {
         }
     },
     async copyMain(product) {
-        if (!navigator.share) {
-             alert('Browser does not support native sharing (or not HTTPS).');
-             return;
-        }
-
-        if (!product.path_thumb) {
-            this.$message.warning('This product has no main image.');
-            return;
-        }
-
-        const loading = this.$loading({ lock: true, text: 'Preparing main image...', background: 'rgba(255,255,255,0.7)' });
-        try {
-            const response = await fetch(this.shareImg(product.path_thumb));
-            if (!response.ok) throw new Error('Failed to load image');
-            
-            const blob = await response.blob();
-            const file = new File([blob], `Main-${product.name}.jpg`, { type: 'image/jpeg' });
-            
-            await navigator.share({ files: [file] });
-        } catch (err) {
-            if (err.name !== 'AbortError') alert('Share failed: ' + err.message);
-        } finally {
-            loading.close();
-        }
+        await this.shareImageFiles([{ url: this.shareImg(product.path_thumb), name: `Main-${product.name}.jpg` }], 'This product has no main image.');
     },
     async copyDetail(product) {
-        if (!navigator.share) {
-             alert('Browser does not support native sharing (or not HTTPS).');
-             return;
-        }
-
-        if (!product.images || !product.images.length) {
-            this.$message.warning('This product has no detail images.');
-            return;
-        }
-
-        const loading = this.$loading({ lock: true, text: 'Preparing details...', background: 'rgba(255,255,255,0.7)' });
-        try {
-            const files = [];
-            for (let i = 0; i < product.images.length; i++) {
-                 const img = product.images[i];
-                 const imgUrl = this.shareImg(img.file_path); // light JPEG for sharing (see shareImg)
-                 if (imgUrl) {
-                    const response = await fetch(imgUrl);
-                    if (response.ok) {
-                        const blob = await response.blob();
-                        files.push(new File([blob], `Detail-${product.id}-${i+1}.jpg`, { type: 'image/jpeg' }));
-                    }
-                 }
-            }
-
-            if (files.length === 0) {
-                 this.$message.warning('Could not load images');
-                 return;
-            }
-
-            await navigator.share({ files: files }); // Only files, no text
-        } catch (err) {
-            if (err.name !== 'AbortError') alert('Share failed: ' + err.message);
-        } finally {
-            loading.close();
-        }
+        const items = (product.images || []).map((img, i) => ({ url: this.shareImg(img.file_path), name: `Detail-${product.id}-${i + 1}.jpg` }));
+        await this.shareImageFiles(items, 'This product has no detail images.');
     },
     confirmDelete(product) {
         this.$confirm('This will permanently delete the product and its images. Continue?', 'Warning', {

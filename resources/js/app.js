@@ -43,6 +43,73 @@ if (typeof Vue !== 'undefined') {
                 const first = parts[1].split('/')[0];
                 if (/^[a-z]{1,3}_/.test(first)) return orig;
                 return parts[0] + '/image/upload/c_limit,w_1600,q_auto:low,f_jpg/' + parts[1];
+            },
+            // Fetch images and open the native share sheet. Browsers only allow navigator.share()
+            // within a few seconds of a tap; downloading several photos often takes longer, which
+            // fails with "Must be handling a user gesture". In that case the files are kept and a
+            // "Share" button is shown: tapping it shares immediately (a fresh gesture).
+            async shareImageFiles(items, emptyMsg) {
+                if (!navigator.share) {
+                    alert('Trình duyệt không hỗ trợ share (cần HTTPS, Safari/Chrome trên điện thoại).');
+                    return;
+                }
+                items = (items || []).filter(it => it && it.url);
+                if (!items.length) { this.$message.warning(emptyMsg || 'Không có ảnh để share'); return; }
+                const loading = this.$loading({ lock: true, text: 'Đang tải ảnh...', background: 'rgba(255,255,255,0.7)' });
+                let files = [];
+                try {
+                    const results = await Promise.all(items.map(async (it) => {
+                        try {
+                            const r = await fetch(it.url);
+                            if (!r.ok) return null;
+                            return new File([await r.blob()], it.name, { type: 'image/jpeg' });
+                        } catch (e) { return null; }
+                    }));
+                    files = results.filter(Boolean);
+                } finally {
+                    loading.close();
+                }
+                if (!files.length) { this.$message.warning('Không tải được ảnh'); return; }
+                const data = { files };
+                if (navigator.canShare && !navigator.canShare(data)) {
+                    alert('Trình duyệt không share được các file này (quá nhiều hoặc sai định dạng).');
+                    return;
+                }
+                try {
+                    await navigator.share(data);
+                } catch (err) {
+                    if (err.name === 'AbortError') return;
+                    if (err.name === 'NotAllowedError') { this.showShareButton(data); return; }
+                    alert('Share failed: ' + err.message);
+                }
+            },
+            showShareButton(data) {
+                const old = document.getElementById('share-ready-overlay');
+                if (old) old.remove();
+                const n = data.files.length;
+                const overlay = document.createElement('div');
+                overlay.id = 'share-ready-overlay';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+                overlay.innerHTML = '<div style="background:#fff;border-radius:16px;padding:20px;width:100%;max-width:320px;text-align:center;font-family:inherit">'
+                    + '<div style="font-weight:700;font-size:16px;color:#0f172a">Ảnh đã sẵn sàng</div>'
+                    + '<div style="font-size:13px;color:#64748b;margin:6px 0 16px">Bấm nút bên dưới để mở share</div>'
+                    + '<button type="button" data-act="share" style="width:100%;height:44px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:700;font-size:15px">Share ' + n + ' ảnh</button>'
+                    + '<button type="button" data-act="cancel" style="width:100%;height:40px;border:0;background:none;color:#64748b;margin-top:6px;font-size:14px">Huỷ</button>'
+                    + '</div>';
+                const close = () => overlay.remove();
+                overlay.addEventListener('click', (e) => {
+                    const act = e.target && e.target.getAttribute && e.target.getAttribute('data-act');
+                    if (act === 'share') {
+                        close();
+                        // Called synchronously inside the tap handler, so the browser allows it.
+                        navigator.share(data).catch((err) => {
+                            if (err.name !== 'AbortError') alert('Share failed: ' + err.message);
+                        });
+                    } else if (act === 'cancel' || e.target === overlay) {
+                        close();
+                    }
+                });
+                document.body.appendChild(overlay);
             }
         }
     });
