@@ -219,6 +219,55 @@ func (s *FacebookService) ForceResumeAlbumResyncJob(jobID uint) error {
 	return nil
 }
 
+// SkipAlbumResyncDelete drops the remaining DELETE phase of a pending or paused job
+// (e.g. the album was already cleared by hand) and moves it straight to UPLOAD.
+func (s *FacebookService) SkipAlbumResyncDelete(jobID uint) error {
+	if s == nil || s.DB == nil {
+		return fmt.Errorf("database not initialized")
+	}
+	var job models.AlbumResyncJob
+	if err := s.DB.Where("id = ? AND status IN ('PENDING', 'PAUSED_LIMIT')", jobID).First(&job).Error; err != nil {
+		return fmt.Errorf("job %d không ở trạng thái chờ/tạm nghỉ", jobID)
+	}
+
+	var deleteIDs []string
+	if job.RemainingDeleteIDs != "" {
+		_ = json.Unmarshal([]byte(job.RemainingDeleteIDs), &deleteIDs)
+	}
+	// Photos were removed by hand: unlink products still pointing at them.
+	for start := 0; start < len(deleteIDs); start += 500 {
+		end := start + 500
+		if end > len(deleteIDs) {
+			end = len(deleteIDs)
+		}
+		s.DB.Model(&models.Product{}).Where("fb_album_photo_id IN ?", deleteIDs[start:end]).Update("fb_album_photo_id", nil)
+	}
+
+	now := time.Now()
+	res := s.DB.Model(&models.AlbumResyncJob{}).
+		Where("id = ? AND status IN ('PENDING', 'PAUSED_LIMIT')", jobID).
+		Updates(map[string]interface{}{
+			"status":               "PENDING",
+			"phase":                "UPLOAD",
+			"remaining_delete_ids": "[]",
+			"resume_at":            &now,
+			"last_error":           fmt.Sprintf("Đã bỏ qua bước xóa (%d ảnh còn lại), chuyển sang tải lên.", len(deleteIDs)),
+		})
+	if res.Error != nil {
+		return res.Error
+	}
+	s.appMu.Lock()
+	s.appCooldownUntil = [3]time.Time{}
+	s.appMu.Unlock()
+	if s.resyncWakeup != nil {
+		select {
+		case s.resyncWakeup <- struct{}{}:
+		default:
+		}
+	}
+	return nil
+}
+
 func (s *FacebookService) StartAlbumResyncWorker() {
 	if s == nil {
 		return

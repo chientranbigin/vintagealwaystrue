@@ -3079,6 +3079,24 @@ func (h *SaleV2Handler) CancelAlbumResync(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
+// SkipDeleteAlbumResync skips the remaining delete phase and moves the job to upload
+func (h *SaleV2Handler) SkipDeleteAlbumResync(c *gin.Context) {
+	if h.FB == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Facebook service not initialized"})
+		return
+	}
+	idVal, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || idVal == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid job ID"})
+		return
+	}
+	if err := h.FB.SkipAlbumResyncDelete(uint(idVal)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
 // ResumeAlbumResync force-resumes a PAUSED_LIMIT album resync job immediately
 func (h *SaleV2Handler) ResumeAlbumResync(c *gin.Context) {
 	if h.FB == nil {

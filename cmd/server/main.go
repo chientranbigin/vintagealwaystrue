@@ -228,6 +228,7 @@ func main() {
 		api.GET("/facebook/albums/resync-status", v2.AlbumResyncStatus)
 		api.POST("/facebook/albums/resync/:id/cancel", v2.CancelAlbumResync)
 		api.POST("/facebook/albums/resync/:id/resume", v2.ResumeAlbumResync)
+		api.POST("/facebook/albums/resync/:id/skip-delete", v2.SkipDeleteAlbumResync)
 
 		// Facebook Main Page Post & AI Content Routes
 		api.GET("/facebook/post-init", v2.FacebookPostInit)

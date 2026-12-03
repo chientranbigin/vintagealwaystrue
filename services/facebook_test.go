@@ -886,3 +886,53 @@ func TestDualAppFailover(t *testing.T) {
 		t.Fatalf("Expected DELETE to use app2_token, got %s", usedDeleteToken)
 	}
 }
+
+func TestSkipAlbumResyncDelete_MovesPausedJobToUpload(t *testing.T) {
+	db, _ := getTestDB(t)
+	tx := db.Begin()
+	defer tx.Rollback()
+
+	photoID := fmt.Sprintf("skipdel_%d", time.Now().UnixNano())
+	name := "TSSKIP1"
+	prod := models.Product{Name: &name, Type: strPtrSkip("TROUSERS"), FBAlbumPhotoID: &photoID}
+	tx.Create(&prod)
+
+	resumeAt := time.Now().Add(45 * time.Minute)
+	job := models.AlbumResyncJob{
+		CategoryCode:       "TROUSERS",
+		Status:             "PAUSED_LIMIT",
+		Phase:              "DELETE",
+		TotalDelete:        2,
+		RemainingDeleteIDs: fmt.Sprintf(`["%s","other"]`, photoID),
+		RemainingUploadIDs: "[1,2]",
+		ResumeAt:           &resumeAt,
+	}
+	tx.Create(&job)
+
+	fb := &FacebookService{DB: tx}
+	if err := fb.SkipAlbumResyncDelete(job.ID); err != nil {
+		t.Fatalf("SkipAlbumResyncDelete: %v", err)
+	}
+
+	var got models.AlbumResyncJob
+	tx.First(&got, job.ID)
+	if got.Status != "PENDING" || got.Phase != "UPLOAD" || got.RemainingDeleteIDs != "[]" || got.RemainingUploadIDs != "[1,2]" {
+		t.Errorf("unexpected job state: status=%s phase=%s del=%s up=%s", got.Status, got.Phase, got.RemainingDeleteIDs, got.RemainingUploadIDs)
+	}
+	if got.ResumeAt == nil || got.ResumeAt.After(time.Now()) {
+		t.Errorf("expected resume_at <= now, got %v", got.ResumeAt)
+	}
+	var p models.Product
+	tx.First(&p, prod.ID)
+	if p.FBAlbumPhotoID != nil {
+		t.Errorf("expected fb_album_photo_id cleared, got %v", *p.FBAlbumPhotoID)
+	}
+
+	got.Status = "COMPLETED"
+	tx.Save(&got)
+	if err := fb.SkipAlbumResyncDelete(job.ID); err == nil {
+		t.Errorf("expected error for completed job")
+	}
+}
+
+func strPtrSkip(s string) *string { return &s }

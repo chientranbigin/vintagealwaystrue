@@ -77,6 +77,7 @@
             </div>
             <div class="flex items-center gap-1.5" v-if="['PENDING','DELETING','UPLOADING','PAUSED_LIMIT'].includes(job.status)">
               <el-button v-if="job.status === 'PAUSED_LIMIT'" size="mini" type="primary" plain @click="handleResumeResync(job.id)">Chạy tiếp ngay</el-button>
+              <el-button v-if="['PENDING','PAUSED_LIMIT'].includes(job.status) && job.phase === 'DELETE'" size="mini" type="warning" plain @click="handleSkipDeleteResync(job.id)">Bỏ qua xóa → Tải lên</el-button>
               <el-button size="mini" type="danger" plain @click="handleCancelResync(job.id)">Hủy</el-button>
             </div>
           </div>
@@ -532,6 +533,20 @@ export default {
                 await this.fetchResyncStatus();
             } catch (err) {
                 this.$message.error('Lỗi khi chạy tiếp: ' + (err.response?.data?.error || err.message));
+            }
+        },
+        async handleSkipDeleteResync(jobId) {
+            try {
+                await this.$confirm('Bỏ qua bước xóa ảnh (bạn đã tự xóa album) và chuyển sang tải lên ngay?', 'Xác nhận', { type: 'warning' });
+            } catch (e) {
+                return;
+            }
+            try {
+                await axios.post(`/salev2/api/facebook/albums/resync/${jobId}/skip-delete`);
+                this.$message.success('Đã chuyển sang bước tải lên!');
+                await this.fetchResyncStatus();
+            } catch (err) {
+                this.$message.error('Lỗi: ' + (err.response?.data?.error || err.message));
             }
         },
         getJobProgressPct(job) {
