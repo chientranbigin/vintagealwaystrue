@@ -201,16 +201,16 @@ export default {
       if (isNaN(num)) return {};
       const bucket = Math.floor(num / 100);
       const palette = [
-        { backgroundColor: '#faf7ff', borderColor: '#ede9fe' }, // tím rất nhạt
-        { backgroundColor: '#f4f9ff', borderColor: '#e0f2fe' }, // xanh dương rất nhạt
-        { backgroundColor: '#fffdf2', borderColor: '#fef3c7' }, // vàng rất nhạt
-        { backgroundColor: '#f4fbf7', borderColor: '#dcfce7' }, // xanh lá rất nhạt
-        { backgroundColor: '#fff6fa', borderColor: '#fce7f3' }, // hồng rất nhạt
-        { backgroundColor: '#fff8f2', borderColor: '#ffedd5' }, // cam rất nhạt
-        { backgroundColor: '#f3fbfb', borderColor: '#ccfbf1' }, // ngọc rất nhạt
-        { backgroundColor: '#f6f7ff', borderColor: '#e0e7ff' }, // chàm rất nhạt
-        { backgroundColor: '#fff6f6', borderColor: '#fee2e2' }, // đỏ rất nhạt
-        { backgroundColor: '#f9fcf2', borderColor: '#ecfccb' }  // xanh bơ rất nhạt
+        { backgroundColor: '#f3e8ff', borderColor: '#d8b4fe' }, // tím nhạt
+        { backgroundColor: '#e0f2fe', borderColor: '#7dd3fc' }, // xanh dương nhạt
+        { backgroundColor: '#fef9c3', borderColor: '#fde047' }, // vàng nhạt
+        { backgroundColor: '#dcfce7', borderColor: '#86efac' }, // xanh lá nhạt
+        { backgroundColor: '#fce7f3', borderColor: '#f9a8d4' }, // hồng nhạt
+        { backgroundColor: '#ffedd5', borderColor: '#fdba74' }, // cam nhạt
+        { backgroundColor: '#ccfbf1', borderColor: '#5eead4' }, // ngọc nhạt
+        { backgroundColor: '#e0e7ff', borderColor: '#a5b4fc' }, // chàm nhạt
+        { backgroundColor: '#fee2e2', borderColor: '#fca5a5' }, // đỏ nhạt
+        { backgroundColor: '#ecfccb', borderColor: '#bef264' }  // xanh bơ nhạt
       ];
       return palette[Math.abs(bucket) % palette.length];
     },
