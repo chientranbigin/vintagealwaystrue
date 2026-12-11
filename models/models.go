@@ -29,6 +29,7 @@ type Product struct {
 	LatestUpload       *string        `gorm:"->;-:migration" json:"latest_upload,omitempty"`
 	ImageThumbScaleURL *string        `gorm:"-" json:"image_thumb_scale_url"`
 	DisplayThumbURL    *string        `gorm:"-" json:"display_thumb"`
+	SizeFormatted      string         `gorm:"-" json:"size_formatted"`
 }
 
 // DisplayThumb returns ImageThumbScale if present, otherwise PathThumb

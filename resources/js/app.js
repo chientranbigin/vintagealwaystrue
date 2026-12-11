@@ -131,10 +131,12 @@ const ServiceUsage = require('./components/salev2/ServiceUsage.vue').default;
 const ProductBatchUpload = require('./components/salev2/ProductBatchUpload.vue').default;
 const UploadSessions = require('./components/salev2/UploadSessions.vue').default;
 const CopilotView = require('./components/salev2/CopilotView.vue').default;
+const ProductSpecs = require('./components/salev2/ProductSpecs.vue').default;
 
 const routes = [
     { path: '/salev2', component: Dashboard },
     { path: '/salev2/products', component: ProductVault, name: 'product-vault' },
+    { path: '/salev2/product-specs', component: ProductSpecs, name: 'product-specs' },
     { path: '/salev2/orders', component: OrderManager, name: 'order-manager' },
     { path: '/salev2/upload', component: ProductBatchUpload, name: 'smart-upload' },
     { path: '/salev2/upload-sessions', component: UploadSessions, name: 'upload-sessions' },
@@ -174,6 +176,7 @@ const app = new Vue({
             const p = this.$route ? this.$route.path : '';
             return [
                 '/salev2/order/create',
+                '/salev2/product-specs',
                 '/salev2/customers',
                 '/salev2/upload',
                 '/salev2/facebook-post'
@@ -183,6 +186,7 @@ const app = new Vue({
             const p = this.$route ? this.$route.path : '';
             return [
                 '/salev2',
+                '/salev2/product-specs',
                 '/salev2/customers',
                 '/salev2/upload',
                 '/salev2/facebook-post'

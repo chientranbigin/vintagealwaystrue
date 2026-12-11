@@ -120,6 +120,7 @@ func (h *SaleV2Handler) formatProduct(p *models.Product) {
 	for i := range p.Images {
 		p.Images[i].FilePath = h.FormatImagePath(p.Images[i].FilePath)
 	}
+	p.SizeFormatted = formatProductSizes(p)
 }
 
 // LaravelPagination matches Laravel's JSON pagination structure
@@ -221,6 +222,8 @@ func (h *SaleV2Handler) Products(c *gin.Context) {
 	// Sorting
 	if c.Query("sort") == "upload" {
 		query = query.Order("COALESCE(upload_summary.latest_upload, products.created_at) DESC")
+	} else if c.Query("sort") == "v1" {
+		query = query.Order("products.status ASC, products.id DESC")
 	} else {
 		query = query.Order("products.id DESC")
 	}
