@@ -53,10 +53,11 @@
           :key="product.id"
           @click="copySpec(product)"
           :title="'Click để copy: ' + buildCopyText(product)"
+          :style="copiedId === product.id ? {} : getCardStyle(product)"
           class="group relative flex items-start gap-2 p-2 rounded-lg border transition-all duration-150 cursor-pointer select-none"
           :class="copiedId === product.id
             ? 'bg-emerald-50/90 border-emerald-500 ring-1 ring-emerald-400 shadow-sm'
-            : 'bg-white border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/30 hover:shadow-sm'">
+            : 'bg-white border-slate-200/90 hover:border-blue-400 hover:shadow-sm'">
 
           <!-- Thumbnail (if available) -->
           <img
@@ -192,6 +193,26 @@ export default {
       if (!price) return '0k';
       const k = price / 1000;
       return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+    },
+    getCardStyle(product) {
+      const matches = String((product && product.name) || '').match(/\d+/g);
+      if (!matches || !matches.length) return {};
+      const num = parseInt(matches[matches.length - 1], 10);
+      if (isNaN(num)) return {};
+      const bucket = Math.floor(num / 100);
+      const palette = [
+        { backgroundColor: '#faf7ff', borderColor: '#ede9fe' }, // tím rất nhạt
+        { backgroundColor: '#f4f9ff', borderColor: '#e0f2fe' }, // xanh dương rất nhạt
+        { backgroundColor: '#fffdf2', borderColor: '#fef3c7' }, // vàng rất nhạt
+        { backgroundColor: '#f4fbf7', borderColor: '#dcfce7' }, // xanh lá rất nhạt
+        { backgroundColor: '#fff6fa', borderColor: '#fce7f3' }, // hồng rất nhạt
+        { backgroundColor: '#fff8f2', borderColor: '#ffedd5' }, // cam rất nhạt
+        { backgroundColor: '#f3fbfb', borderColor: '#ccfbf1' }, // ngọc rất nhạt
+        { backgroundColor: '#f6f7ff', borderColor: '#e0e7ff' }, // chàm rất nhạt
+        { backgroundColor: '#fff6f6', borderColor: '#fee2e2' }, // đỏ rất nhạt
+        { backgroundColor: '#f9fcf2', borderColor: '#ecfccb' }  // xanh bơ rất nhạt
+      ];
+      return palette[Math.abs(bucket) % palette.length];
     },
     buildCopyText(product) {
       const name = (product.name || '').trim();
