@@ -56,7 +56,7 @@
           :style="copiedId === product.id ? {} : getCardStyle(product)"
           class="group relative flex items-start gap-2 p-2 rounded-lg border transition-all duration-150 cursor-pointer select-none"
           :class="copiedId === product.id
-            ? 'bg-emerald-50/90 border-emerald-500 ring-1 ring-emerald-400 shadow-sm'
+            ? 'bg-emerald-600 border-emerald-700 ring-2 ring-emerald-400 shadow-md'
             : 'bg-white border-slate-200/90 hover:border-blue-400 hover:shadow-sm'">
 
           <!-- Thumbnail (if available) -->
@@ -72,18 +72,20 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-1 mb-0.5">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-bold text-slate-900 text-xs uppercase tracking-tight truncate">
+                <span class="font-bold text-xs uppercase tracking-tight truncate"
+                      :class="copiedId === product.id ? 'text-white' : 'text-slate-900'">
                   {{ product.name }}
                 </span>
-                <span class="text-[11px] font-semibold text-blue-600 shrink-0">
+                <span class="text-[11px] font-semibold shrink-0"
+                      :class="copiedId === product.id ? 'text-emerald-100' : 'text-blue-600'">
                   {{ formatPriceK(product.price) }}
                 </span>
               </div>
 
               <span
                 v-if="copiedId === product.id"
-                class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded shrink-0">
-                ✓ Copy
+                class="text-[10px] font-bold text-emerald-700 bg-white px-1.5 py-0.5 rounded shrink-0 shadow-sm">
+                ✓ Đã copy
               </span>
               <span
                 v-else-if="product.status && product.status !== 'AVAILABLE'"
@@ -95,10 +97,12 @@
 
             <div
               v-if="product.size_formatted"
-              class="text-xs font-semibold text-slate-700 leading-snug break-words">
+              class="text-xs font-semibold leading-snug break-words"
+              :class="copiedId === product.id ? 'text-white' : 'text-slate-700'">
               {{ product.size_formatted }}
             </div>
-            <div v-else class="text-[11px] text-slate-400 italic">
+            <div v-else class="text-[11px] italic"
+                 :class="copiedId === product.id ? 'text-emerald-100' : 'text-slate-400'">
               Chưa có thông số
             </div>
           </div>
@@ -249,10 +253,6 @@ export default {
 
       if (ok) {
         this.copiedId = product.id;
-        if (this.copyTimer) clearTimeout(this.copyTimer);
-        this.copyTimer = setTimeout(() => {
-          this.copiedId = null;
-        }, 1500);
         this.$message.success({ message: `Đã copy: ${text}`, duration: 1500 });
       } else {
         this.$message.error('Không thể copy vào clipboard');
