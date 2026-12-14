@@ -170,7 +170,8 @@ type CloudinaryCleanupResult struct {
 
 // cleanupSoldProductImages deletes the Cloudinary images (main, scaled and detail) of SOLD
 // products whose last order (or last update, when there is no order) is older than 60 days,
-// then clears those image
+// excluding any product that still belongs to an open (non-COMPLETED, non-CANCEL) order
+// such as ON HOLD, NEW, READY FOR SHIPPING, or A SHIP NOW, then clears those image
 // references in the DB. At most `limit` products are handled per run so the nightly cron
 // works through the backlog gradually. With dryRun it only reports what would be deleted.
 func (h *SaleV2Handler) cleanupSoldProductImages(dryRun bool, limit int) CloudinaryCleanupResult {
@@ -190,6 +191,13 @@ func (h *SaleV2Handler) cleanupSoldProductImages(dryRun bool, limit int) Cloudin
 		  AND ((p.path_thumb IS NOT NULL AND p.path_thumb != '')
 		    OR (p.image_thumb_scale IS NOT NULL AND p.image_thumb_scale != '')
 		    OR EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id))
+		  AND NOT EXISTS (
+		    SELECT 1
+		    FROM order_products op2
+		    JOIN orders o2 ON o2.id = op2.order_id
+		    WHERE op2.product_id = p.id
+		      AND COALESCE(o2.status, '') NOT IN ('COMPLETED', 'CANCEL')
+		  )
 		GROUP BY p.id, p.updated_at
 		HAVING COALESCE(MAX(o.created_at), p.updated_at) < NOW() - INTERVAL 60 DAY`
 
