@@ -93,7 +93,9 @@
                         <template slot-scope="{ row }">
                             <div class="font-semibold text-slate-800 text-sm leading-snug">{{ row.name }}</div>
                             <div class="text-[11px] text-slate-400 mt-0.5">
-                                ID: {{ row.id }} · Tạo: {{ formatDate(row.created_time) }}
+                                <span v-if="row.daily_budget > 0">NS: {{ formatVND(row.daily_budget) }}/ngày · </span>
+                                Tạo: {{ formatDate(row.created_time) }}
+                                <span v-if="row.stop_time"> · Hết: {{ formatDate(row.stop_time) }}</span>
                             </div>
                         </template>
                     </el-table-column>

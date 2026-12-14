@@ -108,6 +108,11 @@ type fbCampaignRaw struct {
 	DailyBudget     string `json:"daily_budget"`
 	CreatedTime     string `json:"created_time"`
 	StopTime        string `json:"stop_time"`
+	AdSets          struct {
+		Data []struct {
+			DailyBudget string `json:"daily_budget"`
+		} `json:"data"`
+	} `json:"adsets"`
 	Insights        struct {
 		Data []fbInsightRow `json:"data"`
 	} `json:"insights"`
@@ -235,12 +240,21 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		}
 	}
 
-	// 2. Campaigns + Last 7 Days Insights
+	loc, _ := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if loc == nil {
+		loc = time.FixedZone("Asia/Ho_Chi_Minh", 7*3600)
+	}
+	nowLocal := time.Now().In(loc)
+	sinceDate := nowLocal.AddDate(0, 0, -6).Format("2006-01-02")
+	untilDate := nowLocal.Format("2006-01-02")
+	insightsField := fmt.Sprintf(`insights.time_range({"since":"%s","until":"%s"}){impressions,reach,clicks,ctr,cpc,cpm,spend,actions,cost_per_action_type}`, sinceDate, untilDate)
+
+	// 2. Campaigns + Last 7 Days (including today) Insights
 	var campResp struct {
 		Data []fbCampaignRaw `json:"data"`
 	}
 	if err := fbGetJSON("/"+adAccountID+"/campaigns", url.Values{
-		"fields":       {"id,name,status,effective_status,objective,daily_budget,created_time,stop_time,insights.date_preset(last_7d){impressions,reach,clicks,ctr,cpc,cpm,spend,actions,cost_per_action_type}"},
+		"fields":       {"id,name,status,effective_status,objective,daily_budget,created_time,stop_time,adsets{daily_budget}," + insightsField},
 		"limit":        {"50"},
 		"access_token": {h.Cfg.FBAdsToken},
 	}, &campResp); err != nil {
@@ -282,13 +296,20 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 			effStatus = "COMPLETED"
 		}
 
+		dailyBudget := parseInt64(raw.DailyBudget)
+		if dailyBudget == 0 && len(raw.AdSets.Data) > 0 {
+			for _, as := range raw.AdSets.Data {
+				dailyBudget += parseInt64(as.DailyBudget)
+			}
+		}
+
 		item := FBAdsCampaignItem{
 			ID:              raw.ID,
 			Name:            raw.Name,
 			Status:          raw.Status,
 			EffectiveStatus: effStatus,
 			Objective:       raw.Objective,
-			DailyBudget:     parseInt64(raw.DailyBudget),
+			DailyBudget:     dailyBudget,
 			CreatedTime:     raw.CreatedTime,
 			StopTime:        raw.StopTime,
 			Spend:           spend,
