@@ -245,7 +245,22 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		loc = time.FixedZone("Asia/Ho_Chi_Minh", 7*3600)
 	}
 	nowLocal := time.Now().In(loc)
-	sinceDate := nowLocal.AddDate(0, 0, -6).Format("2006-01-02")
+
+	filterMode := strings.ToLower(strings.TrimSpace(c.DefaultQuery("filter", "active")))
+	if filterMode != "active" && filterMode != "7d" && filterMode != "month" {
+		filterMode = "active"
+	}
+
+	var periodStart time.Time
+	var periodLabel string
+	if filterMode == "month" {
+		periodStart = time.Date(nowLocal.Year(), nowLocal.Month(), 1, 0, 0, 0, 0, loc)
+		periodLabel = fmt.Sprintf("Tháng %d/%d", nowLocal.Month(), nowLocal.Year())
+	} else {
+		periodStart = nowLocal.AddDate(0, 0, -6)
+		periodLabel = "7 ngày gần nhất"
+	}
+	sinceDate := periodStart.Format("2006-01-02")
 	untilDate := nowLocal.Format("2006-01-02")
 	insightsField := fmt.Sprintf(`insights.time_range({"since":"%s","until":"%s"}){impressions,reach,clicks,ctr,cpc,cpm,spend,actions,cost_per_action_type}`, sinceDate, untilDate)
 
@@ -263,7 +278,6 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 	}
 
 	now := time.Now()
-	sevenDaysAgo := now.AddDate(0, 0, -7)
 	var campaigns []FBAdsCampaignItem
 	var totalSpend float64
 	var totalImpressions, totalReach, totalClicks, totalMessages int64
@@ -276,7 +290,7 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		spend := parseFloat(row.Spend)
 		impressions := parseInt64(row.Impressions)
 		createdAt, errTime := time.Parse("2006-01-02T15:04:05-0700", raw.CreatedTime)
-		isRecent := errTime == nil && createdAt.After(sevenDaysAgo)
+		isInPeriod := errTime == nil && !createdAt.Before(periodStart)
 
 		isExpired := false
 		if raw.StopTime != "" {
@@ -286,9 +300,14 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		}
 		isRunning := raw.EffectiveStatus == "ACTIVE" && !isExpired
 
-		// Include only campaigns with 7-day activity, created in last 7 days, or currently running (not expired)
-		if spend <= 0 && impressions == 0 && !isRecent && !isRunning {
-			continue
+		if filterMode == "active" {
+			if !isRunning {
+				continue
+			}
+		} else {
+			if spend <= 0 && impressions == 0 && !isInPeriod && !isRunning {
+				continue
+			}
 		}
 
 		effStatus := raw.EffectiveStatus
@@ -380,6 +399,8 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
+		"filter":       filterMode,
+		"period_label": periodLabel,
 		"account": gin.H{
 			"id":                acct.ID,
 			"name":              acct.Name,

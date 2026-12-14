@@ -36,19 +36,19 @@
             <!-- 7-day Spend -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Đã chi (7 ngày)</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Đã chi ({{ periodLabel }})</span>
                     <i class="el-icon-coin text-xl text-blue-500"></i>
                 </div>
                 <div class="text-2xl font-bold text-slate-800 mt-2">{{ formatVND(summary.total_spend) }}</div>
                 <div class="text-xs text-slate-500 mt-1">
-                    Trên {{ summary.campaign_count || 0 }} chiến dịch gần nhất
+                    Trên {{ summary.campaign_count || 0 }} chiến dịch
                 </div>
             </div>
 
-            <!-- 7-day Messages & Cost/Message -->
+            <!-- Messages & Cost/Message -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tin nhắn mới (7 ngày)</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tin nhắn mới ({{ periodLabel }})</span>
                     <i class="el-icon-chat-dot-round text-xl text-indigo-500"></i>
                 </div>
                 <div class="text-2xl font-bold text-slate-800 mt-2">{{ formatNumber(summary.total_messages) }}</div>
@@ -60,7 +60,7 @@
             <!-- Impressions, Clicks & CTR -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Hiển thị & CTR (7 ngày)</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Hiển thị & CTR ({{ periodLabel }})</span>
                     <i class="el-icon-view text-xl text-amber-500"></i>
                 </div>
                 <div class="text-2xl font-bold text-slate-800 mt-2">{{ formatNumber(summary.total_impressions) }}</div>
@@ -72,19 +72,26 @@
 
         <!-- Campaigns Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div>
-                    <h2 class="text-base font-bold text-slate-800">Danh sách chiến dịch (7 ngày gần nhất)</h2>
-                    <p class="text-xs text-slate-500">Theo dõi trạng thái, chi tiêu và các chỉ số hiệu quả (Tin nhắn, Giá/tin, CTR, CPM, CPC).</p>
+                    <h2 class="text-base font-bold text-slate-800">Danh sách chiến dịch ({{ filter === 'active' ? 'Đang chạy' : periodLabel }})</h2>
+                    <p class="text-xs text-slate-500">Số liệu hiệu quả tính trong {{ periodLabel }} (Tin nhắn, Giá/tin, CTR, CPM, CPC).</p>
                 </div>
-                <el-input
-                    v-model="searchQuery"
-                    placeholder="Tìm tên chiến dịch..."
-                    prefix-icon="el-icon-search"
-                    size="small"
-                    clearable
-                    class="w-full sm:w-64"
-                ></el-input>
+                <div class="flex flex-wrap items-center gap-2">
+                    <el-radio-group v-model="filter" size="small" @change="fetchOverview">
+                        <el-radio-button label="active">Đang chạy</el-radio-button>
+                        <el-radio-button label="7d">7 ngày gần nhất</el-radio-button>
+                        <el-radio-button label="month">Tháng này</el-radio-button>
+                    </el-radio-group>
+                    <el-input
+                        v-model="searchQuery"
+                        placeholder="Tìm tên chiến dịch..."
+                        prefix-icon="el-icon-search"
+                        size="small"
+                        clearable
+                        class="w-full sm:w-56"
+                    ></el-input>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -108,7 +115,7 @@
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Đã chi (7d)" width="130" align="right" sortable prop="spend">
+                    <el-table-column label="Đã chi" width="130" align="right" sortable prop="spend">
                         <template slot-scope="{ row }">
                             <span class="font-bold text-slate-800">{{ formatVND(row.spend) }}</span>
                         </template>
@@ -317,6 +324,8 @@ export default {
         return {
             loading: false,
             errorMsg: '',
+            filter: 'active',
+            periodLabel: '7 ngày gần nhất',
             account: {},
             summary: {},
             campaigns: [],
@@ -369,7 +378,8 @@ export default {
             this.loading = true;
             this.errorMsg = '';
             try {
-                const res = await axios.get('/salev2/api/fb-ads/overview');
+                const res = await axios.get('/salev2/api/fb-ads/overview', { params: { filter: this.filter } });
+                this.periodLabel = res.data.period_label || '7 ngày gần nhất';
                 this.account = res.data.account || {};
                 this.summary = res.data.summary_7d || {};
                 this.campaigns = res.data.campaigns || [];
