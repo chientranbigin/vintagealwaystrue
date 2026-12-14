@@ -235,6 +235,12 @@ func main() {
 		api.GET("/facebook/category-products", v2.FacebookCategoryProducts)
 		api.POST("/facebook/generate-content", v2.FacebookGenerateContent)
 		api.POST("/facebook/publish-main-post", v2.FacebookPublishMainPost)
+
+		// Facebook Ads Manager Routes
+		api.GET("/fb-ads/overview", v2.FBAdsOverview)
+		api.GET("/fb-ads/posts", v2.FBAdsPosts)
+		api.POST("/fb-ads/campaigns", v2.FBAdsCreateCampaign)
+		api.POST("/fb-ads/campaigns/:id/status", v2.FBAdsToggleCampaignStatus)
 	}
 
 	// Sales Copilot Routes (Facebook Webhook + Graph API Sync + Real-time SSE screen)

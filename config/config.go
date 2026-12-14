@@ -16,6 +16,8 @@ type Config struct {
 	FBMainPageID     string
 	FBMainPageToken  string
 	FBMainPageToken2 string
+	FBAdsToken       string
+	FBAdAccountID    string
 }
 
 func LoadConfig() *Config {
@@ -52,6 +54,11 @@ func LoadConfig() *Config {
 	fbMainPageID := os.Getenv("FB_MAIN_PAGE_ID")
 	fbMainPageToken := os.Getenv("FB_MAIN_PAGE_TOKEN")
 	fbMainPageToken2 := os.Getenv("FB_MAIN_PAGE_TOKEN_2")
+	fbAdsToken := os.Getenv("FB_ADS_TOKEN")
+	fbAdAccountID := os.Getenv("FB_AD_ACCOUNT_ID")
+	if fbAdAccountID == "" {
+		fbAdAccountID = "act_274001369887577"
+	}
 
 	return &Config{
 		Port:             port,
@@ -62,5 +69,7 @@ func LoadConfig() *Config {
 		FBMainPageID:     fbMainPageID,
 		FBMainPageToken:  fbMainPageToken,
 		FBMainPageToken2: fbMainPageToken2,
+		FBAdsToken:       fbAdsToken,
+		FBAdAccountID:    fbAdAccountID,
 	}
 }

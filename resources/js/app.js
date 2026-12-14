@@ -132,6 +132,7 @@ const ProductBatchUpload = require('./components/salev2/ProductBatchUpload.vue')
 const UploadSessions = require('./components/salev2/UploadSessions.vue').default;
 const CopilotView = require('./components/salev2/CopilotView.vue').default;
 const ProductSpecs = require('./components/salev2/ProductSpecs.vue').default;
+const FacebookAdsManager = require('./components/salev2/FacebookAdsManager.vue').default;
 
 const routes = [
     { path: '/salev2', component: Dashboard },
@@ -141,6 +142,7 @@ const routes = [
     { path: '/salev2/upload', component: ProductBatchUpload, name: 'smart-upload' },
     { path: '/salev2/upload-sessions', component: UploadSessions, name: 'upload-sessions' },
     { path: '/salev2/facebook-post', component: FacebookPostCreator, name: 'facebook-post' },
+    { path: '/salev2/fb-ads', component: FacebookAdsManager, name: 'fb-ads' },
     { path: '/salev2/copilot', component: CopilotView, name: 'copilot' },
     { path: '/salev2/customers', component: CustomerManager, name: 'customer-manager' },
     { path: '/salev2/order/create', name: 'order-create', component: OrderCreate },
@@ -179,7 +181,8 @@ const app = new Vue({
                 '/salev2/product-specs',
                 '/salev2/customers',
                 '/salev2/upload',
-                '/salev2/facebook-post'
+                '/salev2/facebook-post',
+                '/salev2/fb-ads'
             ].includes(p);
         },
         isMobileMoreActive() {
@@ -189,7 +192,8 @@ const app = new Vue({
                 '/salev2/product-specs',
                 '/salev2/customers',
                 '/salev2/upload',
-                '/salev2/facebook-post'
+                '/salev2/facebook-post',
+                '/salev2/fb-ads'
             ].includes(p);
         }
     },
