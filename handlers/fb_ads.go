@@ -462,6 +462,7 @@ type fbCreateAdRequest struct {
 	PostID            string `json:"post_id" binding:"required"`
 	CampaignName      string `json:"campaign_name" binding:"required"`
 	DailyBudget       int64  `json:"daily_budget" binding:"required"`
+	DurationDays      int    `json:"duration_days"`
 	CustomAudienceID  string `json:"custom_audience_id"`
 	AgeMin            int    `json:"age_min"`
 	AgeMax            int    `json:"age_max"`
@@ -548,10 +549,7 @@ func (h *SaleV2Handler) FBAdsCreateCampaign(c *gin.Context) {
 	targetingJSON, _ := json.Marshal(targeting)
 	promotedJSON, _ := json.Marshal(map[string]string{"page_id": h.Cfg.FBMainPageID})
 
-	var adsetRes struct {
-		ID string `json:"id"`
-	}
-	if err := fbPostForm("/"+adAccountID+"/adsets", url.Values{
+	adsetParams := url.Values{
 		"name":              {req.CampaignName + " - Nhóm"},
 		"campaign_id":       {campRes.ID},
 		"daily_budget":      {strconv.FormatInt(req.DailyBudget, 10)},
@@ -563,7 +561,21 @@ func (h *SaleV2Handler) FBAdsCreateCampaign(c *gin.Context) {
 		"targeting":         {string(targetingJSON)},
 		"status":            {status},
 		"access_token":      {h.Cfg.FBAdsToken},
-	}, &adsetRes); err != nil {
+	}
+	if req.DurationDays > 0 {
+		loc, _ := time.LoadLocation("Asia/Ho_Chi_Minh")
+		if loc == nil {
+			loc = time.FixedZone("Asia/Ho_Chi_Minh", 7*3600)
+		}
+		now := time.Now().In(loc)
+		adsetParams.Set("start_time", now.Format("2006-01-02T15:04:05-0700"))
+		adsetParams.Set("end_time", now.AddDate(0, 0, req.DurationDays).Format("2006-01-02T15:04:05-0700"))
+	}
+
+	var adsetRes struct {
+		ID string `json:"id"`
+	}
+	if err := fbPostForm("/"+adAccountID+"/adsets", adsetParams, &adsetRes); err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":       "Lỗi tạo Nhóm quảng cáo: " + err.Error(),
 			"campaign_id": campRes.ID,

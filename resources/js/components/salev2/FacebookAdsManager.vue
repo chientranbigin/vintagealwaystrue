@@ -252,9 +252,18 @@
                         <el-form-item label="Ngân sách hàng ngày (VND)">
                             <el-input-number v-model="adForm.daily_budget" :min="30000" :step="10000" class="w-full"></el-input-number>
                             <div class="flex gap-1.5 mt-1.5">
-                                <el-button v-for="amt in [100000, 150000, 200000, 300000]" :key="amt" size="mini" @click="adForm.daily_budget = amt">
+                                <el-button v-for="amt in [90000, 100000, 150000, 200000]" :key="amt" size="mini" @click="adForm.daily_budget = amt">
                                     {{ (amt / 1000) }}k
                                 </el-button>
+                            </div>
+                        </el-form-item>
+
+                        <el-form-item label="Thời gian chạy (Số ngày)">
+                            <el-input-number v-model="adForm.duration_days" :min="0" :max="60" class="w-full"></el-input-number>
+                            <div class="flex gap-1.5 mt-1.5">
+                                <el-button size="mini" @click="adForm.duration_days = 4">4 ngày</el-button>
+                                <el-button size="mini" @click="adForm.duration_days = 7">7 ngày</el-button>
+                                <el-button size="mini" @click="adForm.duration_days = 0">Chạy liên tục</el-button>
                             </div>
                         </el-form-item>
 
@@ -298,8 +307,8 @@
                 <!-- Review Summary -->
                 <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900 space-y-1">
                     <div class="font-bold">Tóm tắt cấu hình sẽ tạo:</div>
-                    <div>• Mục tiêu: <b>Lượt tương tác → Tin nhắn Messenger</b> (Vị trí: Việt Nam)</div>
-                    <div>• Ngân sách: <b>{{ formatVND(adForm.daily_budget) }}/ngày</b> · Trạng thái: <b>{{ adForm.status === 'ACTIVE' ? 'Chạy ngay' : 'Tạm dừng (PAUSED)' }}</b></div>
+                    <div>• Mục tiêu: <b>Tăng tin nhắn (Messenger)</b> (Vị trí: Việt Nam)</div>
+                    <div>• Ngân sách: <b>{{ formatVND(adForm.daily_budget) }}/ngày</b> · Thời gian: <b>{{ adForm.duration_days > 0 ? adForm.duration_days + ' ngày (tổng ~' + formatVND(adForm.daily_budget * adForm.duration_days) + ')' : 'Chạy liên tục' }}</b> · Trạng thái: <b>{{ adForm.status === 'ACTIVE' ? 'Chạy ngay' : 'Tạm dừng (PAUSED)' }}</b></div>
                     <div>• Đối tượng: <b>{{ selectedAudienceName }}</b> · Tuổi {{ adForm.age_min }}–{{ adForm.age_max }}</div>
                 </div>
             </div>
@@ -343,7 +352,8 @@ export default {
             creating: false,
             adForm: {
                 campaign_name: '',
-                daily_budget: 100000,
+                daily_budget: 90000,
+                duration_days: 4,
                 custom_audience_id: '',
                 age_min: 18,
                 age_max: 50,
@@ -433,6 +443,7 @@ export default {
                     post_id: this.selectedPost.id,
                     campaign_name: this.adForm.campaign_name.trim(),
                     daily_budget: this.adForm.daily_budget,
+                    duration_days: this.adForm.duration_days,
                     custom_audience_id: this.adForm.custom_audience_id,
                     age_min: this.adForm.age_min,
                     age_max: this.adForm.age_max,
