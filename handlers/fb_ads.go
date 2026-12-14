@@ -107,6 +107,7 @@ type fbCampaignRaw struct {
 	Objective       string `json:"objective"`
 	DailyBudget     string `json:"daily_budget"`
 	CreatedTime     string `json:"created_time"`
+	StopTime        string `json:"stop_time"`
 	Insights        struct {
 		Data []fbInsightRow `json:"data"`
 	} `json:"insights"`
@@ -120,6 +121,7 @@ type FBAdsCampaignItem struct {
 	Objective       string  `json:"objective"`
 	DailyBudget     int64   `json:"daily_budget"`
 	CreatedTime     string  `json:"created_time"`
+	StopTime        string  `json:"stop_time"`
 	Spend           float64 `json:"spend"`
 	Impressions     int64   `json:"impressions"`
 	Reach           int64   `json:"reach"`
@@ -238,7 +240,7 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		Data []fbCampaignRaw `json:"data"`
 	}
 	if err := fbGetJSON("/"+adAccountID+"/campaigns", url.Values{
-		"fields":       {"id,name,status,effective_status,objective,daily_budget,created_time,insights.date_preset(last_7d){impressions,reach,clicks,ctr,cpc,cpm,spend,actions,cost_per_action_type}"},
+		"fields":       {"id,name,status,effective_status,objective,daily_budget,created_time,stop_time,insights.date_preset(last_7d){impressions,reach,clicks,ctr,cpc,cpm,spend,actions,cost_per_action_type}"},
 		"limit":        {"50"},
 		"access_token": {h.Cfg.FBAdsToken},
 	}, &campResp); err != nil {
@@ -246,7 +248,8 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		return
 	}
 
-	sevenDaysAgo := time.Now().AddDate(0, 0, -7)
+	now := time.Now()
+	sevenDaysAgo := now.AddDate(0, 0, -7)
 	var campaigns []FBAdsCampaignItem
 	var totalSpend float64
 	var totalImpressions, totalReach, totalClicks, totalMessages int64
@@ -257,24 +260,39 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 			row = raw.Insights.Data[0]
 		}
 		spend := parseFloat(row.Spend)
+		impressions := parseInt64(row.Impressions)
 		createdAt, errTime := time.Parse("2006-01-02T15:04:05-0700", raw.CreatedTime)
 		isRecent := errTime == nil && createdAt.After(sevenDaysAgo)
 
-		// Include campaigns active/spending in last 7 days or created in last 7 days
-		if spend <= 0 && !isRecent && raw.EffectiveStatus != "ACTIVE" {
+		isExpired := false
+		if raw.StopTime != "" {
+			if stopAt, errStop := time.Parse("2006-01-02T15:04:05-0700", raw.StopTime); errStop == nil && stopAt.Before(now) {
+				isExpired = true
+			}
+		}
+		isRunning := raw.EffectiveStatus == "ACTIVE" && !isExpired
+
+		// Include only campaigns with 7-day activity, created in last 7 days, or currently running (not expired)
+		if spend <= 0 && impressions == 0 && !isRecent && !isRunning {
 			continue
+		}
+
+		effStatus := raw.EffectiveStatus
+		if effStatus == "ACTIVE" && isExpired {
+			effStatus = "COMPLETED"
 		}
 
 		item := FBAdsCampaignItem{
 			ID:              raw.ID,
 			Name:            raw.Name,
 			Status:          raw.Status,
-			EffectiveStatus: raw.EffectiveStatus,
+			EffectiveStatus: effStatus,
 			Objective:       raw.Objective,
 			DailyBudget:     parseInt64(raw.DailyBudget),
 			CreatedTime:     raw.CreatedTime,
+			StopTime:        raw.StopTime,
 			Spend:           spend,
-			Impressions:     parseInt64(row.Impressions),
+			Impressions:     impressions,
 			Reach:           parseInt64(row.Reach),
 			Clicks:          parseInt64(row.Clicks),
 			CTR:             parseFloat(row.CTR),

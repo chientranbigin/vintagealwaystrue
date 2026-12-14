@@ -468,7 +468,7 @@ export default {
         },
         statusTagType(st) {
             if (st === 'ACTIVE') return 'success';
-            if (st === 'PAUSED') return 'info';
+            if (st === 'PAUSED' || st === 'COMPLETED') return 'info';
             if (st === 'WITH_ISSUES' || st === 'DISAPPROVED') return 'danger';
             return 'warning';
         },
@@ -476,6 +476,7 @@ export default {
             const map = {
                 ACTIVE: 'Đang chạy',
                 PAUSED: 'Tạm dừng',
+                COMPLETED: 'Đã kết thúc',
                 IN_PROCESS: 'Đang xét duyệt',
                 WITH_ISSUES: 'Có lỗi',
                 CAMPAIGN_PAUSED: 'Chiến dịch dừng'
