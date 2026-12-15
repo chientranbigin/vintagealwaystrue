@@ -81,7 +81,7 @@
                     <el-radio-group v-model="filter" size="small" @change="fetchOverview">
                         <el-radio-button label="active">Đang chạy</el-radio-button>
                         <el-radio-button label="7d">7 ngày gần nhất</el-radio-button>
-                        <el-radio-button label="month">Tháng này</el-radio-button>
+                        <el-radio-button label="month">1 tháng gần nhất</el-radio-button>
                     </el-radio-group>
                     <el-input
                         v-model="searchQuery"
@@ -101,8 +101,18 @@
                             <div class="font-semibold text-slate-800 text-sm leading-snug">{{ row.name }}</div>
                             <div class="text-[11px] text-slate-400 mt-0.5">
                                 <span v-if="row.daily_budget > 0">NS: {{ formatVND(row.daily_budget) }}/ngày · </span>
-                                Tạo: {{ formatDate(row.created_time) }}
-                                <span v-if="row.stop_time"> · Hết: {{ formatDate(row.stop_time) }}</span>
+                                ID: {{ row.id }}
+                            </div>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column label="Bắt đầu - Kết thúc" width="185">
+                        <template slot-scope="{ row }">
+                            <div class="text-xs text-slate-700">
+                                <span class="text-slate-400">Từ:</span> {{ formatDate(row.start_time || row.created_time) }}
+                            </div>
+                            <div class="text-xs text-slate-700 mt-0.5">
+                                <span class="text-slate-400">Đến:</span> {{ row.stop_time ? formatDate(row.stop_time) : 'Chạy liên tục' }}
                             </div>
                         </template>
                     </el-table-column>

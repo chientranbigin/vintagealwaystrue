@@ -107,10 +107,13 @@ type fbCampaignRaw struct {
 	Objective       string `json:"objective"`
 	DailyBudget     string `json:"daily_budget"`
 	CreatedTime     string `json:"created_time"`
+	StartTime       string `json:"start_time"`
 	StopTime        string `json:"stop_time"`
 	AdSets          struct {
 		Data []struct {
 			DailyBudget string `json:"daily_budget"`
+			StartTime   string `json:"start_time"`
+			EndTime     string `json:"end_time"`
 		} `json:"data"`
 	} `json:"adsets"`
 	Insights        struct {
@@ -126,6 +129,7 @@ type FBAdsCampaignItem struct {
 	Objective       string  `json:"objective"`
 	DailyBudget     int64   `json:"daily_budget"`
 	CreatedTime     string  `json:"created_time"`
+	StartTime       string  `json:"start_time"`
 	StopTime        string  `json:"stop_time"`
 	Spend           float64 `json:"spend"`
 	Impressions     int64   `json:"impressions"`
@@ -254,8 +258,8 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 	var periodStart time.Time
 	var periodLabel string
 	if filterMode == "month" {
-		periodStart = time.Date(nowLocal.Year(), nowLocal.Month(), 1, 0, 0, 0, 0, loc)
-		periodLabel = fmt.Sprintf("Tháng %d/%d", nowLocal.Month(), nowLocal.Year())
+		periodStart = nowLocal.AddDate(0, 0, -29)
+		periodLabel = "1 tháng gần nhất"
 	} else {
 		periodStart = nowLocal.AddDate(0, 0, -6)
 		periodLabel = "7 ngày gần nhất"
@@ -269,8 +273,8 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		Data []fbCampaignRaw `json:"data"`
 	}
 	if err := fbGetJSON("/"+adAccountID+"/campaigns", url.Values{
-		"fields":       {"id,name,status,effective_status,objective,daily_budget,created_time,stop_time,adsets{daily_budget}," + insightsField},
-		"limit":        {"50"},
+		"fields":       {"id,name,status,effective_status,objective,daily_budget,created_time,start_time,stop_time,adsets{daily_budget,start_time,end_time}," + insightsField},
+		"limit":        {"100"},
 		"access_token": {h.Cfg.FBAdsToken},
 	}, &campResp); err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "Không lấy được danh sách chiến dịch: " + err.Error()})
@@ -292,10 +296,28 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 		createdAt, errTime := time.Parse("2006-01-02T15:04:05-0700", raw.CreatedTime)
 		isInPeriod := errTime == nil && !createdAt.Before(periodStart)
 
+		startTime := raw.StartTime
+		if startTime == "" && len(raw.AdSets.Data) > 0 {
+			startTime = raw.AdSets.Data[0].StartTime
+		}
+		if startTime == "" {
+			startTime = raw.CreatedTime
+		}
+		stopTime := raw.StopTime
+		if stopTime == "" && len(raw.AdSets.Data) > 0 {
+			stopTime = raw.AdSets.Data[0].EndTime
+		}
+
 		isExpired := false
-		if raw.StopTime != "" {
-			if stopAt, errStop := time.Parse("2006-01-02T15:04:05-0700", raw.StopTime); errStop == nil && stopAt.Before(now) {
-				isExpired = true
+		stopInPeriod := false
+		if stopTime != "" {
+			if stopAt, errStop := time.Parse("2006-01-02T15:04:05-0700", stopTime); errStop == nil {
+				if stopAt.Before(now) {
+					isExpired = true
+				}
+				if !stopAt.Before(periodStart) {
+					stopInPeriod = true
+				}
 			}
 		}
 		isRunning := raw.EffectiveStatus == "ACTIVE" && !isExpired
@@ -305,7 +327,7 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 				continue
 			}
 		} else {
-			if spend <= 0 && impressions == 0 && !isInPeriod && !isRunning {
+			if spend <= 0 && impressions == 0 && !isInPeriod && !stopInPeriod && !isRunning {
 				continue
 			}
 		}
@@ -330,7 +352,8 @@ func (h *SaleV2Handler) FBAdsOverview(c *gin.Context) {
 			Objective:       raw.Objective,
 			DailyBudget:     dailyBudget,
 			CreatedTime:     raw.CreatedTime,
-			StopTime:        raw.StopTime,
+			StartTime:       startTime,
+			StopTime:        stopTime,
 			Spend:           spend,
 			Impressions:     impressions,
 			Reach:           parseInt64(row.Reach),
